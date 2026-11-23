@@ -166,11 +166,12 @@ export const ImportPropertiesModal: React.FC<ImportPropertiesModalProps> = ({
         throw new Error(data.error || 'Failed to import properties.');
       }
 
+      const importedCount = typeof data.importedCount === 'number' ? data.importedCount : 0;
       setImportResult({
-        success: true,
-        importedCount: data.importedCount || parsedRows.length,
+        success: importedCount > 0,
+        importedCount,
         failedCount: data.failedCount || 0,
-        message: data.message || `Successfully imported ${data.importedCount} properties as Onboarded.`,
+        message: data.message || `Successfully imported ${importedCount} properties as Onboarded.`,
         errors: data.errors || [],
       });
 

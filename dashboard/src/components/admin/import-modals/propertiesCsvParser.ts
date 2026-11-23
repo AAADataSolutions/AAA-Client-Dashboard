@@ -198,11 +198,14 @@ export function parsePropertiesCsv(text: string): { rows: ParsedPropertyRow[]; e
       }
 
       // Determine clean statuses
+      const rayBaumLower = rayBaumRaw.toLowerCase();
       const isRayBaumActive =
-        rayBaumRaw.toLowerCase().includes('act') ||
-        rayBaumRaw.toLowerCase().includes('comp') ||
-        rayBaumRaw.toLowerCase() === 'true' ||
-        rayBaumRaw.toLowerCase() === 'yes';
+        (rayBaumLower.includes('act') ||
+          rayBaumLower.includes('comp') ||
+          rayBaumLower === 'true' ||
+          rayBaumLower === 'yes') &&
+        !rayBaumLower.includes('inact') &&
+        !rayBaumLower.includes('non');
 
       const isE911Verified =
         e911Raw.toLowerCase().includes('verif') ||

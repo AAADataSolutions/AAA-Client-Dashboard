@@ -47,6 +47,9 @@ export default function FinancesGmrAndAreaCharts({
   availableMonths,
   nowYear,
 }: FinancesGmrAndAreaChartsProps) {
+  const availableYears = Array.from(new Set(availableMonths.map((m) => m.year))).sort((a, b) => b - a);
+  const yearOptions = availableYears.length > 0 ? availableYears : [nowYear, nowYear - 1];
+
   return (
     <motion.div variants={itemVariants} className="grid grid-cols-1 lg:grid-cols-2 gap-6">
       {/* 12-Month GMR Bar Chart (Truly Dynamic: Connected to barChartYear) */}
@@ -67,8 +70,9 @@ export default function FinancesGmrAndAreaCharts({
               onChange={(e) => setBarChartYear(parseInt(e.target.value, 10))}
               className="bg-slate-50 dark:bg-[#1a1b24] text-slate-800 dark:text-slate-200 text-xs font-bold rounded-xl px-2.5 py-1.5 border border-slate-200 dark:border-[#282a36] focus:outline-hidden cursor-pointer"
             >
-              <option value={nowYear}>{nowYear}</option>
-              <option value={nowYear - 1}>{nowYear - 1}</option>
+              {yearOptions.map((y) => (
+                <option key={y} value={y}>{y}</option>
+              ))}
             </select>
 
             <button

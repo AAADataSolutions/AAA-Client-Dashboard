@@ -205,12 +205,27 @@ export async function GET(request: NextRequest) {
     });
 
     // -------------------------------------------------------------------------
-    // Build Available Months Array (Current year 12 months + previous year)
+    // Build Available Months Array (back at least 5 years, or earliest record)
     // -------------------------------------------------------------------------
+    let earliestYear = currentYear - 5;
+    const considerDate = (val: unknown) => {
+      if (!val) return;
+      const y = parseInt(String(val).slice(0, 4), 10);
+      if (!isNaN(y) && y >= 2015 && y < earliestYear) {
+        earliestYear = y;
+      }
+    };
+    allProps.forEach((p: any) => {
+      considerDate(p.onboarding_date);
+      considerDate(p.created_at);
+    });
+    allInvoices.forEach((inv: any) => considerDate(inv.period_start));
+    allDataCircuitRevs.forEach((rev: any) => considerDate(rev.month_key || rev.year));
+
     const availableMonths: { key: string; label: string; year: number }[] = [];
     const monthlyDataMap: Record<string, any> = {};
 
-    for (let y = currentYear; y >= currentYear - 1; y--) {
+    for (let y = currentYear; y >= earliestYear; y--) {
       for (let m = 11; m >= 0; m--) {
         const mKey = `${y}-${String(m + 1).padStart(2, '0')}`;
         availableMonths.push({

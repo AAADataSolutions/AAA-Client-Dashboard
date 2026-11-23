@@ -369,14 +369,25 @@ export async function POST(request: NextRequest) {
           let updatedProp = existingProp;
           if (Object.keys(blankUpdate).length > 0) {
             blankUpdate.updated_at = new Date().toISOString();
-            const { data: upd, error: updErr } = await dbClient
+            let updRes = await dbClient
               .from('properties')
               .update(blankUpdate)
               .eq('id', existingProp.id)
               .select()
               .single();
-            if (!updErr && upd) {
-              updatedProp = upd;
+            for (const col of ['billed_date', 'server_id', 'vendor_id']) {
+              if (updRes.error?.message?.includes(col)) {
+                delete blankUpdate[col];
+                updRes = await dbClient
+                  .from('properties')
+                  .update(blankUpdate)
+                  .eq('id', existingProp.id)
+                  .select()
+                  .single();
+              }
+            }
+            if (!updRes.error && updRes.data) {
+              updatedProp = updRes.data;
             }
           }
 
@@ -464,12 +475,13 @@ export async function POST(request: NextRequest) {
           .select()
           .single();
 
-        if (insertPropErr && insertPropErr.message && (insertPropErr.message.includes('server_id') || insertPropErr.message.includes('vendor_id'))) {
-          delete insertPayload.server_id;
-          delete insertPayload.vendor_id;
-          const retry = await dbClient.from('properties').insert(insertPayload).select().single();
-          newProp = retry.data;
-          insertPropErr = retry.error;
+        for (const col of ['billed_date', 'server_id', 'vendor_id']) {
+          if (insertPropErr?.message?.includes(col)) {
+            delete insertPayload[col];
+            const retry = await dbClient.from('properties').insert(insertPayload).select().single();
+            newProp = retry.data;
+            insertPropErr = retry.error;
+          }
         }
 
         if (insertPropErr || !newProp) {
@@ -558,6 +570,11 @@ export async function POST(request: NextRequest) {
       });
     }
 
+    const message =
+      importedProperties.length === 0
+        ? `No properties were imported. (${errors.length} failed)`
+        : `Successfully imported ${importedProperties.length} properties as Onboarded.${errors.length > 0 ? ` (${errors.length} failed)` : ''}`;
+
     return NextResponse.json({
       success: true,
       importedCount: importedProperties.length,
@@ -565,7 +582,7 @@ export async function POST(request: NextRequest) {
       totalProcessed: rawRows.length,
       properties: importedProperties,
       errors,
-      message: `Successfully imported ${importedProperties.length} properties as Onboarded.${errors.length > 0 ? ` (${errors.length} failed)` : ''}`,
+      message,
     });
   } catch (err: any) {
     console.error('Import properties API error:', err);
