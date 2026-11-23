@@ -199,6 +199,15 @@ export function PropertyOverviewCommercialSection({
                   : '—'}
               </span>
             )}
+            {(propertyDrawerData?.partner || propertyDrawerData?.data_circuit) && (
+              <span className="text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold block mt-1">
+                Data Circuit Share:{' '}
+                {propertyDrawerData?.data_circuit?.partner_circuit_commission_override !== null &&
+                propertyDrawerData?.data_circuit?.partner_circuit_commission_override !== undefined
+                  ? `${propertyDrawerData.data_circuit.partner_circuit_commission_override}% (Circuit Override)`
+                  : `${Number(propertyDrawerData?.partner?.default_data_circuit_commission_rate || 0)}% (Partner Default)`}
+              </span>
+            )}
           </div>
         </div>
 

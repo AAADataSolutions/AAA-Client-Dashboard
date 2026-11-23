@@ -1,6 +1,7 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { createClient } from '@/lib/supabase/server';
 import { enqueuePartnerInvoiceEmails, PartnerInvoiceQueuePayload } from '@/lib/email/email-queue';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 import crypto from 'crypto';
 
 export interface MonthlyInvoiceResult {
@@ -95,6 +96,29 @@ export async function generateMonthlyPartnerInvoices(
     const periodStartMonth = periodStart.substring(0, 7);
     const emailJobsToQueue: PartnerInvoiceQueuePayload[] = [];
 
+    let allCircuits: any[] = [];
+    let allCircuitRevs: any[] = [];
+    try {
+      const [cRes, rRes] = await Promise.all([
+        supabase.from('data_circuits').select('*'),
+        supabase.from('data_circuit_monthly_revenues').select('*').eq('month_key', periodStartMonth).eq('revenue_received', true),
+      ]);
+      allCircuits = cRes.data || [];
+      allCircuitRevs = rRes.data || [];
+    } catch {
+      allCircuits = [];
+      allCircuitRevs = [];
+    }
+    const propsById = new Map<string, any>(allProps.map((p: any) => [p.id, p]));
+    const partnersById = new Map<string, any>(partners.map((p: any) => [p.id, p]));
+    const allCircuitCommissions = computeCircuitPartnerCommissionsForMonth({
+      monthKey: periodStartMonth,
+      circuits: allCircuits,
+      circuitRevs: allCircuitRevs,
+      propsById,
+      partnersById,
+    });
+
     // 4. Process each active partner
     for (const partner of partners) {
       try {
@@ -105,9 +129,10 @@ export async function generateMonthlyPartnerInvoices(
 
         // Find all properties assigned to this partner
         const assignedProps = allProps.filter((p: any) => p.partner_id === partner.id);
+        const partnerCircuitItems = allCircuitCommissions.filter((c) => c.partnerId === partner.id);
 
-        // If partner has no assigned properties, skip invoice generation
-        if (assignedProps.length === 0) {
+        // If partner has no assigned properties and no circuit payouts, skip invoice generation
+        if (assignedProps.length === 0 && partnerCircuitItems.length === 0) {
           result.skipped++;
           continue;
         }
@@ -117,7 +142,7 @@ export async function generateMonthlyPartnerInvoices(
         let grossRevenue = 0;
         let totalCommission = 0;
 
-        const lineItems = assignedProps.map((p: any) => {
+        const lineItems: any[] = assignedProps.map((p: any) => {
           const rate =
             p.partner_commission_override !== null &&
             p.partner_commission_override !== undefined &&
@@ -132,6 +157,7 @@ export async function generateMonthlyPartnerInvoices(
           totalCommission += commission;
 
           return {
+            stream_type: 'VOICE',
             property_id: p.id,
             property_name: p.name,
             address: [p.address, p.city, p.state].filter(Boolean).join(', '),
@@ -140,6 +166,20 @@ export async function generateMonthlyPartnerInvoices(
             commission_amount: commission,
           };
         });
+
+        for (const item of partnerCircuitItems) {
+          grossRevenue += item.aaaShare;
+          totalCommission += item.commission;
+          lineItems.push({
+            stream_type: 'DATA_CIRCUIT',
+            property_id: item.propertyId,
+            property_name: `${item.propertyName} — Data Circuit (${item.carrierName}${item.bandwidth ? ` ${item.bandwidth}` : ''})`,
+            address: 'Data Circuit Revenue Share',
+            monthly_price: item.aaaShare,
+            commission_rate: item.rate,
+            commission_amount: item.commission,
+          });
+        }
 
         // Generate clean unique invoice number: INV-<PARTNER_SLUG>-<YYYYMM>-<RANDOM>
         const rawSlug = (partner.company_name || partner.name || 'PTR')

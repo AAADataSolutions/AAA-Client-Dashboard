@@ -116,17 +116,31 @@ export default function PartnerFormModal({
             </div>
           </div>
 
-          <div>
-            <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Default Revenue Share (%)</label>
-            <input
-              type="number"
-              step="0.1"
-              min="0"
-              max="100"
-              value={formData.default_commission_rate}
-              onChange={(e) => setFormData({ ...formData, default_commission_rate: Number(e.target.value) })}
-              className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
-            />
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Property / Voice Share (%)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={formData.default_commission_rate}
+                onChange={(e) => setFormData({ ...formData, default_commission_rate: Number(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+              />
+            </div>
+            <div>
+              <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Data Circuit Share (% of AAA Share)</label>
+              <input
+                type="number"
+                step="0.1"
+                min="0"
+                max="100"
+                value={formData.default_data_circuit_commission_rate}
+                onChange={(e) => setFormData({ ...formData, default_data_circuit_commission_rate: Number(e.target.value) })}
+                className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white focus:outline-none focus:border-blue-500"
+              />
+            </div>
           </div>
 
           <div>

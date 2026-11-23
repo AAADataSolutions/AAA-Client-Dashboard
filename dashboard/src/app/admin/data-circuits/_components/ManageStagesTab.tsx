@@ -27,6 +27,8 @@ interface ManageStagesTabProps {
     foc_pending_actions_notes: string;
     technical_details: string;
     internal_admin_notes: string;
+    partner_id?: string;
+    partner_circuit_commission_override?: string | number;
   };
   setStageForm: React.Dispatch<
     React.SetStateAction<{
@@ -44,8 +46,11 @@ interface ManageStagesTabProps {
       foc_pending_actions_notes: string;
       technical_details: string;
       internal_admin_notes: string;
+      partner_id: string;
+      partner_circuit_commission_override: string | number;
     }>
   >;
+  partners?: any[];
   agreementFile: File | null;
   setAgreementFile: React.Dispatch<React.SetStateAction<File | null>>;
   uploadingPdf: boolean;
@@ -65,6 +70,7 @@ export default function ManageStagesTab({
   savingStage,
   handleUploadAgreementPdf,
   handleSaveCircuitChanges,
+  partners = [],
   onToast,
 }: ManageStagesTabProps) {
   return (
@@ -293,6 +299,81 @@ export default function ManageStagesTab({
             placeholder="Internal wholesaler tracking notes..."
             className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1a1c24] border border-slate-200 dark:border-[#282a36]"
           />
+        </div>
+      </div>
+
+      {/* Partner Data Circuit Revenue Share */}
+      <div className="p-4 rounded-xl bg-indigo-50/50 dark:bg-indigo-950/20 border border-indigo-200/80 dark:border-indigo-900/40 space-y-3">
+        <div className="flex items-center justify-between flex-wrap gap-2">
+          <div>
+            <h4 className="font-bold text-slate-900 dark:text-white text-xs">
+              Partner Data Circuit Share (% of AAA Received Share)
+            </h4>
+            <p className="text-[11px] text-slate-500 mt-0.5">
+              Partner only earns this share for months where wholesaler revenue is marked as received.
+            </p>
+          </div>
+          {(() => {
+            const effectivePartnerId = stageForm.partner_id || selectedCircuit?.property?.partner_id || '';
+            const matchedPartner = partners.find((p: any) => p.id === effectivePartnerId);
+            const partnerPct =
+              stageForm.partner_circuit_commission_override !== '' &&
+              stageForm.partner_circuit_commission_override !== undefined &&
+              stageForm.partner_circuit_commission_override !== null
+                ? Number(stageForm.partner_circuit_commission_override)
+                : Number(matchedPartner?.default_data_circuit_commission_rate || 0);
+            const aaaShare =
+              Number(selectedCircuit?.monthly_revenue_share_amount || 0) ||
+              (Number(stageForm.circuit_monthly_price || 0) * Number(stageForm.revenue_share_percentage || 0)) / 100;
+            const partnerPayout = Math.round(aaaShare * (partnerPct / 100) * 100) / 100;
+            if (!effectivePartnerId || aaaShare <= 0) return null;
+            return (
+              <span className="px-2.5 py-1 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 font-bold text-[11px]">
+                Est. Partner Payout: ${partnerPayout.toFixed(2)}/mo ({partnerPct}% of ${aaaShare.toFixed(2)})
+              </span>
+            );
+          })()}
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+              Circuit Partner (Defaults to Property Partner)
+            </label>
+            <select
+              value={stageForm.partner_id || ''}
+              onChange={(e) => setStageForm((p) => ({ ...p, partner_id: e.target.value }))}
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#15161c] border border-slate-200 dark:border-[#282a36] text-xs"
+            >
+              <option value="">
+                {selectedCircuit?.property?.partner_id
+                  ? `Use Property Partner (${partners.find((p: any) => p.id === selectedCircuit.property.partner_id)?.name || 'Linked'})`
+                  : 'No Partner Assigned'}
+              </option>
+              {partners.map((p: any) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({Number(p.default_data_circuit_commission_rate || 0)}% circuit default)
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+              Partner Circuit Share Override (% of AAA Share)
+            </label>
+            <input
+              type="number"
+              step="0.1"
+              min="0"
+              max="100"
+              placeholder="Leave blank to use partner default"
+              value={stageForm.partner_circuit_commission_override ?? ''}
+              onChange={(e) =>
+                setStageForm((p) => ({ ...p, partner_circuit_commission_override: e.target.value }))
+              }
+              className="w-full px-3 py-2 rounded-xl bg-white dark:bg-[#15161c] border border-slate-200 dark:border-[#282a36] text-xs"
+            />
+          </div>
         </div>
       </div>
 

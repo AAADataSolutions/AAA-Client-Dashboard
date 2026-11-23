@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { generateMonthlyPartnerInvoices } from '@/lib/partners/monthly-invoices';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 
 export async function GET(request: NextRequest) {
   try {
@@ -105,7 +106,7 @@ export async function GET(request: NextRequest) {
     const totalGross = properties.reduce((sum, p) => sum + Number(p.monthly_price || 0), 0);
     const defaultRate = Number(partner.default_commission_rate || 10);
 
-    const monthlyRunRate = properties.reduce((sum, p) => {
+    const voiceMonthlyRunRate = properties.reduce((sum, p) => {
       const rate =
         p.partner_commission_override !== null &&
         p.partner_commission_override !== undefined &&
@@ -114,6 +115,35 @@ export async function GET(request: NextRequest) {
           : defaultRate;
       return sum + Number(p.monthly_price || 0) * (rate / 100);
     }, 0);
+
+    // Fetch Data Circuits + current month received revenues for this partner
+    const currentMonthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+    let circuitMonthlyRunRate = 0;
+    try {
+      const [circuitsRes, circuitRevsRes] = await Promise.all([
+        db.from('data_circuits').select('*'),
+        db.from('data_circuit_monthly_revenues').select('*').eq('month_key', currentMonthKey).eq('revenue_received', true),
+      ]);
+      const propIdsSet = new Set(properties.map((p: any) => p.id));
+      const relevantCircuits = (circuitsRes.data || []).filter(
+        (c: any) => c.partner_id === partner.id || propIdsSet.has(c.property_id)
+      );
+      const propsById = new Map<string, any>(properties.map((p: any) => [p.id, p]));
+      const partnersById = new Map<string, any>([[partner.id, partner]]);
+      const circuitItems = computeCircuitPartnerCommissionsForMonth({
+        monthKey: currentMonthKey,
+        circuits: relevantCircuits,
+        circuitRevs: circuitRevsRes.data || [],
+        propsById,
+        partnersById,
+      });
+      circuitMonthlyRunRate = circuitItems
+        .filter((i) => i.partnerId === partner.id)
+        .reduce((s, i) => s + i.commission, 0);
+    } catch {
+      circuitMonthlyRunRate = 0;
+    }
+    const monthlyRunRate = voiceMonthlyRunRate + circuitMonthlyRunRate;
 
     // Fetch STRICTLY this partner's invoices
     const { data: invoices } = await db
@@ -138,6 +168,8 @@ export async function GET(request: NextRequest) {
         metrics: {
           totalEarned: Math.round(totalEarned * 100) / 100,
           monthlyRunRate: Math.round(monthlyRunRate * 100) / 100,
+          voiceMonthlyRunRate: Math.round(voiceMonthlyRunRate * 100) / 100,
+          circuitMonthlyRunRate: Math.round(circuitMonthlyRunRate * 100) / 100,
           activePropertiesCount: properties.length,
           totalGrossRevenue: Math.round(totalGross * 100) / 100,
           pendingPayout: Math.round(pendingPayout * 100) / 100,

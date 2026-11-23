@@ -199,6 +199,7 @@ export async function GET(request: NextRequest) {
       allVendors,
       allServers,
       allInvoices,
+      allDataCircuits,
       allDataCircuitRevs,
       allServices,
       propStatusParam,

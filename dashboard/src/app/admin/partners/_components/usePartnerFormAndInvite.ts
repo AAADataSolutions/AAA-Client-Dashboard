@@ -47,6 +47,7 @@ export function usePartnerFormAndInvite({
     phone: '',
     company_name: '',
     default_commission_rate: 10,
+    default_data_circuit_commission_rate: 0,
     status: 'ACTIVE',
     notes: '',
   });

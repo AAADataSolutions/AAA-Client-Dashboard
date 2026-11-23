@@ -1,3 +1,5 @@
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
+
 export const monthNames = [
   'January', 'February', 'March', 'April', 'May', 'June',
   'July', 'August', 'September', 'October', 'November', 'December',
@@ -13,6 +15,7 @@ interface EngineParams {
   allVendors: any[];
   allServers: any[];
   allInvoices: any[];
+  allDataCircuits?: any[];
   allDataCircuitRevs: any[];
   allServices: any[];
   propStatusParam: string;
@@ -27,10 +30,12 @@ export function createFinancesEngine(params: EngineParams) {
     allVendors,
     allServers,
     allInvoices,
+    allDataCircuits = [],
     allDataCircuitRevs,
     allServices,
     propStatusParam,
   } = params;
+  const propsById = new Map<string, any>(enrichedProps.map((p: any) => [p.id, p]));
 
   return function computeMonthFinancials(mKey: string) {
     const [yStr, mStr] = mKey.split('-');
@@ -105,6 +110,32 @@ export function createFinancesEngine(params: EngineParams) {
       (sum: number, r: any) => sum + Number(r.revenue_share_amount || 0),
       0
     );
+
+    // Add Partner Data Circuit Commissions (only for months where revenue_received = true)
+    const circuitCommissions = computeCircuitPartnerCommissionsForMonth({
+      monthKey: mKey,
+      circuits: allDataCircuits,
+      circuitRevs: allDataCircuitRevs,
+      propsById,
+      partnersById: partnersMap,
+    });
+    for (const item of circuitCommissions) {
+      if (!activePartnerIds.has(item.partnerId)) continue;
+      partnerOutflow += item.commission;
+      const partner = partnersMap.get(item.partnerId);
+      const pName = partner?.company_name || partner?.name || 'Partner';
+      const existing = partnerOutflowMap.get(item.partnerId) || {
+        partnerId: item.partnerId,
+        partnerName: pName,
+        count: 0,
+        totalGross: 0,
+        commission: 0,
+        rate: item.rate,
+      };
+      existing.totalGross += item.aaaShare;
+      existing.commission += item.commission;
+      partnerOutflowMap.set(item.partnerId, existing);
+    }
 
     const gmr = baseGmr + servicesGmr + dataCircuitRevShare;
 

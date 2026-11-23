@@ -25,6 +25,10 @@ interface PartnerProperty {
   status: string;
   effective_commission_rate: number;
   monthly_commission: number;
+  has_data_circuit?: boolean;
+  circuit_commission_rate?: number;
+  circuit_monthly_commission?: number;
+  circuit_revenue_received?: boolean;
 }
 
 export default function PartnerPropertiesPage() {
@@ -57,7 +61,7 @@ export default function PartnerPropertiesPage() {
   );
 
   const totalMonthlyCommission = filtered
-    .reduce((sum, p) => sum + (p.monthly_commission || 0), 0);
+    .reduce((sum, p) => sum + (p.monthly_commission || 0) + (p.circuit_monthly_commission || 0), 0);
 
   const totalMonthlyGross = filtered
     .reduce((sum, p) => sum + Number(p.monthly_price || 0), 0);
@@ -161,7 +165,8 @@ export default function PartnerPropertiesPage() {
                 <th className="py-3.5 px-4">PROPERTY</th>
                 <th className="py-3.5 px-4">MAIN PHONE</th>
                 <th className="py-3.5 px-4">MONTHLY PRICE</th>
-                <th className="py-3.5 px-4">REVENUE SHARE</th>
+                <th className="py-3.5 px-4">VOICE SHARE</th>
+                <th className="py-3.5 px-4">CIRCUIT SHARE</th>
                 <th className="py-3.5 px-4">YOUR MONTHLY SHARE</th>
                 <th className="py-3.5 px-4 text-right">STATUS</th>
               </tr>
@@ -169,14 +174,14 @@ export default function PartnerPropertiesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-[#1f212c]">
               {loading ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
                     Loading assigned properties...
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="py-12 text-center text-slate-400">
+                  <td colSpan={7} className="py-12 text-center text-slate-400">
                     No properties currently assigned to your partner account.
                   </td>
                 </tr>
@@ -210,14 +215,33 @@ export default function PartnerPropertiesPage() {
                         : '—'}
                     </td>
 
-                    {/* Commission Rate */}
+                    {/* Voice Commission Rate */}
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-blue-600 dark:text-blue-400">
-                      {prop.effective_commission_rate}%
+                      <span>{prop.effective_commission_rate}%</span>
+                      <span className="block text-[10px] font-medium text-slate-400 mt-0.5">
+                        ${Number(prop.monthly_commission || 0).toFixed(2)}/mo
+                      </span>
                     </td>
 
-                    {/* Monthly Share */}
+                    {/* Data Circuit Commission Rate */}
+                    <td className="py-3.5 px-4 whitespace-nowrap font-bold text-indigo-600 dark:text-indigo-400">
+                      {prop.has_data_circuit ? (
+                        <>
+                          <span>{prop.circuit_commission_rate || 0}%</span>
+                          <span className="block text-[10px] font-medium text-slate-500 dark:text-slate-400 mt-0.5">
+                            {prop.circuit_revenue_received
+                              ? `$${Number(prop.circuit_monthly_commission || 0).toFixed(2)} received`
+                              : 'Pending receipt'}
+                          </span>
+                        </>
+                      ) : (
+                        <span className="text-slate-400 font-normal">—</span>
+                      )}
+                    </td>
+
+                    {/* Total Monthly Share */}
                     <td className="py-3.5 px-4 whitespace-nowrap font-bold text-emerald-600 dark:text-emerald-400">
-                      ${prop.monthly_commission.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      ${((prop.monthly_commission || 0) + (prop.circuit_monthly_commission || 0)).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
 
                     {/* Status */}

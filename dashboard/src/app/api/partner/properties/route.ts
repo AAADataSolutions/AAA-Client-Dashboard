@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 
 export async function GET(request: NextRequest) {
   try {
@@ -74,6 +75,45 @@ export async function GET(request: NextRequest) {
 
     const properties = assignedProps || [];
     const defaultRate = Number(partner.default_commission_rate || 10);
+    const defaultCircuitRate = Number(partner.default_data_circuit_commission_rate || 0);
+    const currentMonthKey = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}`;
+
+    let circuitsByPropId = new Map<string, any[]>();
+    let circuitCommissionByPropId = new Map<string, number>();
+    try {
+      const propIdsSet = new Set(properties.map((p: any) => p.id));
+      const [cRes, rRes] = await Promise.all([
+        db.from('data_circuits').select('id, property_id, partner_id, partner_circuit_commission_override, status, carrier_name, bandwidth'),
+        db.from('data_circuit_monthly_revenues').select('*').eq('month_key', currentMonthKey).eq('revenue_received', true),
+      ]);
+      const relevantCircuits = (cRes.data || []).filter(
+        (c: any) => c.partner_id === partner.id || propIdsSet.has(c.property_id)
+      );
+      for (const c of relevantCircuits) {
+        const list = circuitsByPropId.get(c.property_id) || [];
+        list.push(c);
+        circuitsByPropId.set(c.property_id, list);
+      }
+      const propsById = new Map<string, any>(properties.map((p: any) => [p.id, p]));
+      const partnersById = new Map<string, any>([[partner.id, partner]]);
+      const circuitItems = computeCircuitPartnerCommissionsForMonth({
+        monthKey: currentMonthKey,
+        circuits: relevantCircuits,
+        circuitRevs: rRes.data || [],
+        propsById,
+        partnersById,
+      });
+      for (const item of circuitItems) {
+        if (item.partnerId === partner.id) {
+          circuitCommissionByPropId.set(
+            item.propertyId,
+            Math.round(((circuitCommissionByPropId.get(item.propertyId) || 0) + item.commission) * 100) / 100
+          );
+        }
+      }
+    } catch {
+      // ignore if data_circuits tables not initialized
+    }
 
     const enriched = properties.map((p: any) => {
       const commRate =
@@ -85,6 +125,14 @@ export async function GET(request: NextRequest) {
 
       const price = Number(p.monthly_price || 0);
       const monthlyCommission = price * (commRate / 100);
+      const propCircuits = circuitsByPropId.get(p.id) || [];
+      const activeCircuit = propCircuits.find((c: any) => c.status !== 'CANCELLED') || propCircuits[0];
+      const circuitOverride = activeCircuit?.partner_circuit_commission_override;
+      const effectiveCircuitRate =
+        circuitOverride !== null && circuitOverride !== undefined && circuitOverride !== ''
+          ? Number(circuitOverride)
+          : defaultCircuitRate;
+      const circuitMonthlyCommission = circuitCommissionByPropId.get(p.id) || 0;
 
       return {
         ...p,
@@ -92,6 +140,10 @@ export async function GET(request: NextRequest) {
         status: p.status || 'ACTIVE',
         effective_commission_rate: commRate,
         monthly_commission: Math.round(monthlyCommission * 100) / 100,
+        has_data_circuit: propCircuits.length > 0,
+        circuit_commission_rate: effectiveCircuitRate,
+        circuit_monthly_commission: circuitMonthlyCommission,
+        circuit_revenue_received: circuitMonthlyCommission > 0,
       };
     });
 

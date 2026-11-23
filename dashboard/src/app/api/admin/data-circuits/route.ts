@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
         contact_person_email,
         connectivity_type,
         status,
-        monthly_price
+        monthly_price,
+        partner_id
       `)
       .order('name', { ascending: true });
 
@@ -271,6 +272,8 @@ export async function POST(request: NextRequest) {
       foc_date,
       technical_details,
       internal_admin_notes,
+      partner_id,
+      partner_circuit_commission_override,
       quotes = [],
     } = body;
 
@@ -283,28 +286,46 @@ export async function POST(request: NextRequest) {
     const shareAmt = Math.round(priceNum * (pctNum / 100) * 100) / 100;
 
     // 1. Insert the Data Circuit
-    const { data: newCircuit, error: createErr } = await db
+    const insertCircuitPayload: Record<string, any> = {
+      property_id,
+      status,
+      wholesaler_name: wholesaler_name?.trim() || null,
+      carrier_name: carrier_name?.trim() || null,
+      bandwidth: bandwidth?.trim() || '1 Gig',
+      circuit_monthly_price: priceNum,
+      revenue_share_percentage: pctNum,
+      monthly_revenue_share_amount: shareAmt,
+      quotation_sent_at: status === 'QUOTATION_SENT' ? new Date().toISOString() : null,
+      site_survey_status: site_survey_status || 'PENDING',
+      site_survey_notes: site_survey_notes?.trim() || null,
+      foc_status: foc_status || 'PENDING_ACTIONS',
+      foc_date: foc_date || null,
+      technical_details: technical_details || null,
+      internal_admin_notes: internal_admin_notes || null,
+      partner_id: partner_id || null,
+      partner_circuit_commission_override:
+        partner_circuit_commission_override !== undefined &&
+        partner_circuit_commission_override !== null &&
+        partner_circuit_commission_override !== ''
+          ? Number(partner_circuit_commission_override)
+          : null,
+      created_by: user?.id || null,
+    };
+
+    let { data: newCircuit, error: createErr } = await db
       .from('data_circuits')
-      .insert({
-        property_id,
-        status,
-        wholesaler_name: wholesaler_name?.trim() || null,
-        carrier_name: carrier_name?.trim() || null,
-        bandwidth: bandwidth?.trim() || '1 Gig',
-        circuit_monthly_price: priceNum,
-        revenue_share_percentage: pctNum,
-        monthly_revenue_share_amount: shareAmt,
-        quotation_sent_at: status === 'QUOTATION_SENT' ? new Date().toISOString() : null,
-        site_survey_status: site_survey_status || 'PENDING',
-        site_survey_notes: site_survey_notes?.trim() || null,
-        foc_status: foc_status || 'PENDING_ACTIONS',
-        foc_date: foc_date || null,
-        technical_details: technical_details || null,
-        internal_admin_notes: internal_admin_notes || null,
-        created_by: user?.id || null,
-      })
+      .insert(insertCircuitPayload)
       .select('*')
       .single();
+
+    for (const col of ['partner_id', 'partner_circuit_commission_override']) {
+      if (createErr?.message?.includes(col)) {
+        delete insertCircuitPayload[col];
+        const retry = await db.from('data_circuits').insert(insertCircuitPayload).select('*').single();
+        newCircuit = retry.data;
+        createErr = retry.error;
+      }
+    }
 
     if (createErr) {
       return NextResponse.json({ success: false, error: createErr.message }, { status: 400 });

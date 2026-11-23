@@ -65,16 +65,26 @@ export async function PATCH(
     if (body.phone !== undefined) updatePayload.phone = body.phone ? body.phone.trim() : null;
     if (body.company_name !== undefined) updatePayload.company_name = body.company_name ? body.company_name.trim() : null;
     if (body.default_commission_rate !== undefined) updatePayload.default_commission_rate = Number(body.default_commission_rate);
+    if (body.default_data_circuit_commission_rate !== undefined) {
+      updatePayload.default_data_circuit_commission_rate = Number(body.default_data_circuit_commission_rate);
+    }
     if (body.status !== undefined) updatePayload.status = body.status;
     if (body.notes !== undefined) updatePayload.notes = body.notes ? body.notes.trim() : null;
     if (body.payment_info !== undefined) updatePayload.payment_info = body.payment_info;
 
-    const { data: updatedPartner, error: updateErr } = await supabase
+    let { data: updatedPartner, error: updateErr } = await supabase
       .from('partners')
       .update(updatePayload)
       .eq('id', id)
       .select()
       .single();
+
+    if (updateErr?.message?.includes('default_data_circuit_commission_rate')) {
+      delete updatePayload.default_data_circuit_commission_rate;
+      const retry = await supabase.from('partners').update(updatePayload).eq('id', id).select().single();
+      updatedPartner = retry.data;
+      updateErr = retry.error;
+    }
 
     if (updateErr) {
       return NextResponse.json({ success: false, error: updateErr.message }, { status: 400 });

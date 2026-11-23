@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 
 export interface PartnerMonthlyDataPoint {
   monthKey: string; // '2026-01'
@@ -10,6 +11,8 @@ export interface PartnerMonthlyDataPoint {
   year: number;
   grossRevenue: number;
   commissionAmount: number;
+  voiceCommission: number;
+  circuitCommission: number;
   propertiesCount: number;
   invoicesCount: number;
   growthPct: number | null;
@@ -73,6 +76,8 @@ export async function GET(request: NextRequest) {
         year: selectedYear,
         grossRevenue: 0,
         commissionAmount: 0,
+        voiceCommission: 0,
+        circuitCommission: 0,
         propertiesCount: 0,
         invoicesCount: 0,
         growthPct: 0,
@@ -109,6 +114,26 @@ export async function GET(request: NextRequest) {
 
     const properties = assignedProps || [];
 
+    // Fetch Data Circuits & monthly revenues for cash-basis circuit commission per month
+    let allCircuits: any[] = [];
+    let allCircuitRevs: any[] = [];
+    try {
+      const [cRes, rRes] = await Promise.all([
+        db.from('data_circuits').select('*'),
+        db.from('data_circuit_monthly_revenues').select('*').eq('revenue_received', true),
+      ]);
+      const propIdsSet = new Set(properties.map((p: any) => p.id));
+      allCircuits = (cRes.data || []).filter(
+        (c: any) => c.partner_id === partner.id || propIdsSet.has(c.property_id)
+      );
+      allCircuitRevs = rRes.data || [];
+    } catch {
+      allCircuits = [];
+      allCircuitRevs = [];
+    }
+    const propsById = new Map<string, any>(properties.map((p: any) => [p.id, p]));
+    const partnersById = new Map<string, any>([[partner.id, partner]]);
+
     // Calculate current live monthly baseline for THIS partner
     const defaultRate = Number(partner.default_commission_rate || 10);
     let currentLiveGross = 0;
@@ -143,7 +168,18 @@ export async function GET(request: NextRequest) {
 
       let grossRevenue = 0;
       let commissionAmount = 0;
+      let voiceCommission = 0;
+      let circuitCommission = 0;
       let propertiesCount = 0;
+
+      const circuitItemsForMonth = computeCircuitPartnerCommissionsForMonth({
+        monthKey,
+        circuits: allCircuits,
+        circuitRevs: allCircuitRevs,
+        propsById,
+        partnersById,
+      }).filter((i) => i.partnerId === partner.id);
+      circuitCommission = circuitItemsForMonth.reduce((s, i) => s + i.commission, 0);
 
       if (matchingInvoices.length > 0) {
         matchingInvoices.forEach((inv: any) => {
@@ -151,16 +187,20 @@ export async function GET(request: NextRequest) {
           commissionAmount += Number(inv.commission_amount || 0);
           propertiesCount = Math.max(propertiesCount, Number(inv.total_properties || 0));
         });
+        voiceCommission = Math.max(0, commissionAmount - circuitCommission);
       } else if (isCurrentMonth) {
         grossRevenue = currentLiveGross;
-        commissionAmount = currentLiveCommission;
+        voiceCommission = currentLiveCommission;
+        commissionAmount = voiceCommission + circuitCommission;
         propertiesCount = properties.length;
+      } else if (circuitCommission > 0) {
+        commissionAmount = circuitCommission;
       }
 
       let status: PartnerMonthlyDataPoint['status'] = 'NO_DATA';
       if (matchingInvoices.length > 0) {
         status = 'RECORDED';
-      } else if (isCurrentMonth && properties.length > 0) {
+      } else if (isCurrentMonth && (properties.length > 0 || circuitCommission > 0)) {
         status = 'LIVE_CURRENT';
       } else if (isFutureMonth) {
         status = 'PROJECTED';
@@ -174,6 +214,8 @@ export async function GET(request: NextRequest) {
         year: selectedYear,
         grossRevenue: Math.round(grossRevenue * 100) / 100,
         commissionAmount: Math.round(commissionAmount * 100) / 100,
+        voiceCommission: Math.round(voiceCommission * 100) / 100,
+        circuitCommission: Math.round(circuitCommission * 100) / 100,
         propertiesCount,
         invoicesCount: matchingInvoices.length,
         growthPct: null,

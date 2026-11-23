@@ -25,6 +25,8 @@ export interface PartnerMonthlyDataPoint {
   year: number;
   grossRevenue: number;
   commissionAmount: number;
+  voiceCommission?: number;
+  circuitCommission?: number;
   propertiesCount: number;
   invoicesCount: number;
   growthPct: number | null;
@@ -349,6 +351,11 @@ export default function PartnerPersonalMonthlyAnalytics({
                 for {selectedMonth?.shortMonth}
               </span>
             </div>
+            {(Number(selectedMonth?.circuitCommission || 0) > 0 || Number(selectedMonth?.voiceCommission || 0) > 0) && (
+              <p className="text-[11px] text-blue-200/90 font-medium">
+                Property: ${Number(selectedMonth?.voiceCommission || 0).toFixed(2)} · Data Circuits (Received): ${Number(selectedMonth?.circuitCommission || 0).toFixed(2)}
+              </p>
+            )}
 
             <p className="text-[11px] text-blue-100/80">
               Your calculated revenue share earnings for {selectedMonth?.monthName}

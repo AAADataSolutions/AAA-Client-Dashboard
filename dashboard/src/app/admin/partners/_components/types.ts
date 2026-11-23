@@ -5,6 +5,7 @@ export interface Partner {
   phone?: string | null;
   company_name?: string | null;
   default_commission_rate: number;
+  default_data_circuit_commission_rate?: number;
   status: 'ACTIVE' | 'INACTIVE' | 'PENDING' | 'SUSPENDED';
   notes?: string | null;
   total_properties_count: number;
@@ -68,6 +69,7 @@ export interface PartnerFormData {
   phone: string;
   company_name: string;
   default_commission_rate: number;
+  default_data_circuit_commission_rate: number;
   status: 'ACTIVE' | 'INACTIVE';
   notes: string;
 }

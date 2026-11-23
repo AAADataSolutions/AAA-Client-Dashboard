@@ -50,11 +50,20 @@ export function PropertyDrawerDataCircuitModal({
   const [technicalDetails, setTechnicalDetails] = useState('');
   const [internalNotes, setInternalNotes] = useState('');
   const [agreementFile, setAgreementFile] = useState<File | null>(null);
+  const [partnerId, setPartnerId] = useState('');
+  const [partnerCircuitOverride, setPartnerCircuitOverride] = useState('');
+  const [partners, setPartners] = useState<any[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     setMounted(true);
+    fetch('/api/admin/partners')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setPartners(j.data);
+      })
+      .catch(() => {});
   }, []);
 
   const normalizeStatus = (s: string) => {
@@ -78,6 +87,13 @@ export function PropertyDrawerDataCircuitModal({
       setFocDate(circuit.foc_date || '');
       setTechnicalDetails(circuit.technical_details || '');
       setInternalNotes(circuit.internal_admin_notes || '');
+      setPartnerId(circuit.partner_id || '');
+      setPartnerCircuitOverride(
+        circuit.partner_circuit_commission_override !== null &&
+        circuit.partner_circuit_commission_override !== undefined
+          ? String(circuit.partner_circuit_commission_override)
+          : ''
+      );
     } else {
       setCarrierName('');
       setWholesalerName('');
@@ -92,6 +108,8 @@ export function PropertyDrawerDataCircuitModal({
       setFocDate('');
       setTechnicalDetails('');
       setInternalNotes('');
+      setPartnerId('');
+      setPartnerCircuitOverride('');
     }
     setAgreementFile(null);
     setError(null);
@@ -133,6 +151,8 @@ export function PropertyDrawerDataCircuitModal({
             foc_date: focDate || null,
             technical_details: technicalDetails.trim() || null,
             internal_admin_notes: internalNotes.trim() || null,
+            partner_id: partnerId || null,
+            partner_circuit_commission_override: partnerCircuitOverride !== '' ? Number(partnerCircuitOverride) : null,
           }),
         });
         const json = await res.json();
@@ -158,6 +178,8 @@ export function PropertyDrawerDataCircuitModal({
             foc_date: focDate || null,
             technical_details: technicalDetails.trim() || null,
             internal_admin_notes: internalNotes.trim() || null,
+            partner_id: partnerId || null,
+            partner_circuit_commission_override: partnerCircuitOverride !== '' ? Number(partnerCircuitOverride) : null,
           }),
         });
         const json = await res.json();
@@ -331,6 +353,40 @@ export function PropertyDrawerDataCircuitModal({
                       ≈ ${computedMonthlyRevShare}/mo
                     </span>
                   </div>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    Circuit Partner (Optional)
+                  </label>
+                  <select
+                    value={partnerId}
+                    onChange={(e) => setPartnerId(e.target.value)}
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1a1c24] border border-slate-200 dark:border-[#282a36] text-slate-900 dark:text-white cursor-pointer focus:outline-none focus:border-blue-500"
+                  >
+                    <option value="">Use Property Partner</option>
+                    {partners.map((p: any) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({Number(p.default_data_circuit_commission_rate || 0)}% circuit)
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
+                    Partner Circuit Share Override (% of AAA)
+                  </label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    max="100"
+                    value={partnerCircuitOverride}
+                    onChange={(e) => setPartnerCircuitOverride(e.target.value)}
+                    placeholder="Default partner rate"
+                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#1a1c24] border border-slate-200 dark:border-[#282a36] text-slate-900 dark:text-white font-mono focus:outline-none focus:border-blue-500"
+                  />
                 </div>
 
                 <div>

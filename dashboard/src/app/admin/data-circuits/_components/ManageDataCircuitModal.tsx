@@ -37,8 +37,16 @@ export default function ManageDataCircuitModal({
 }: ManageDataCircuitModalProps) {
   const [mounted, setMounted] = useState(false);
 
+  const [partners, setPartners] = useState<any[]>([]);
+
   useEffect(() => {
     setMounted(true);
+    fetch('/api/admin/partners')
+      .then((r) => r.json())
+      .then((j) => {
+        if (j.success && Array.isArray(j.data)) setPartners(j.data);
+      })
+      .catch(() => {});
   }, []);
 
   const [newQuoteForm, setNewQuoteForm] = useState({
@@ -67,6 +75,8 @@ export default function ManageDataCircuitModal({
     foc_pending_actions_notes: '',
     technical_details: '',
     internal_admin_notes: '',
+    partner_id: '',
+    partner_circuit_commission_override: '' as string | number,
   });
   const [savingStage, setSavingStage] = useState(false);
 
@@ -90,6 +100,12 @@ export default function ManageDataCircuitModal({
         foc_pending_actions_notes: selectedCircuit.foc_pending_actions_notes || '',
         technical_details: selectedCircuit.technical_details || '',
         internal_admin_notes: selectedCircuit.internal_admin_notes || '',
+        partner_id: selectedCircuit.partner_id || '',
+        partner_circuit_commission_override:
+          selectedCircuit.partner_circuit_commission_override !== null &&
+          selectedCircuit.partner_circuit_commission_override !== undefined
+            ? selectedCircuit.partner_circuit_commission_override
+            : '',
       });
     }
   }, [selectedCircuit]);
@@ -358,6 +374,7 @@ export default function ManageDataCircuitModal({
                   savingStage={savingStage}
                   handleUploadAgreementPdf={handleUploadAgreementPdf}
                   handleSaveCircuitChanges={handleSaveCircuitChanges}
+                  partners={partners}
                   onToast={onToast}
                 />
               )}

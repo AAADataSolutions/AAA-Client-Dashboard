@@ -211,18 +211,36 @@ export function PropertyMasterDrawerTab4And5({
                 </div>
 
                 {/* Wholesaler Revenue Share Breakdown */}
-                <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl flex items-center justify-between text-xs">
+                <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl grid grid-cols-2 sm:grid-cols-3 gap-3 text-xs">
                   <div>
-                    <span className="text-[10px] text-slate-400 block">Wholesaler Revenue Share Percentage</span>
+                    <span className="text-[10px] text-slate-400 block">Wholesaler Rev Share %</span>
                     <span className="font-bold text-slate-900 dark:text-white">
                       {currentCircuit.revenue_share_percentage || 0}%
                     </span>
                   </div>
-                  <div className="text-right">
-                    <span className="text-[10px] text-slate-400 block">Estimated Monthly Revenue Share</span>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Est. AAA Monthly Share</span>
                     <span className="font-bold text-emerald-600 dark:text-emerald-400">
                       ${Number(currentCircuit.monthly_revenue_share_amount || 0).toFixed(2)}/mo
                     </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-400 block">Partner Circuit Share</span>
+                    {(() => {
+                      const aaaShare = Number(currentCircuit.monthly_revenue_share_amount || 0);
+                      const overridePct = currentCircuit.partner_circuit_commission_override;
+                      const defaultCircuitPct = Number(propertyDrawerData?.partner?.default_data_circuit_commission_rate || 0);
+                      const partnerPct =
+                        overridePct !== null && overridePct !== undefined && overridePct !== ''
+                          ? Number(overridePct)
+                          : defaultCircuitPct;
+                      const partnerAmt = Math.round(aaaShare * (partnerPct / 100) * 100) / 100;
+                      return (
+                        <span className="font-bold text-indigo-600 dark:text-indigo-400">
+                          {partnerPct}% (${partnerAmt.toFixed(2)}/mo if received)
+                        </span>
+                      );
+                    })()}
                   </div>
                 </div>
               </div>

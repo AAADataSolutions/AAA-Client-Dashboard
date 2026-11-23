@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAuditEvent } from '@/lib/audit/logger';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 import { generateMonthlyPartnerInvoices } from '@/lib/partners/monthly-invoices';
 
 export async function GET(request: NextRequest) {
@@ -151,7 +152,7 @@ export async function POST(request: NextRequest) {
     let grossRevenue = 0;
     let commissionTotal = 0;
 
-    const lineItems = properties.map((p: any) => {
+    const lineItems: any[] = properties.map((p: any) => {
       const rate =
         p.partner_commission_override !== null &&
         p.partner_commission_override !== undefined &&
@@ -166,6 +167,7 @@ export async function POST(request: NextRequest) {
       commissionTotal += commission;
 
       return {
+        stream_type: 'VOICE',
         property_id: p.id,
         property_name: p.name,
         address: [p.address, p.city, p.state].filter(Boolean).join(', '),
@@ -174,6 +176,44 @@ export async function POST(request: NextRequest) {
         commission_amount: Math.round(commission * 100) / 100,
       };
     });
+
+    // Include cash-basis Data Circuit commissions for the billing period month
+    try {
+      const periodMonthKey = String(period_start).substring(0, 7);
+      const [cRes, rRes] = await Promise.all([
+        db.from('data_circuits').select('*'),
+        db.from('data_circuit_monthly_revenues').select('*').eq('month_key', periodMonthKey).eq('revenue_received', true),
+      ]);
+      const propIdsSet = new Set(properties.map((p: any) => p.id));
+      const relevantCircuits = (cRes.data || []).filter(
+        (c: any) => c.partner_id === partner.id || propIdsSet.has(c.property_id)
+      );
+      const propsById = new Map<string, any>(properties.map((p: any) => [p.id, p]));
+      const partnersById = new Map<string, any>([[partner.id, partner]]);
+      const circuitItems = computeCircuitPartnerCommissionsForMonth({
+        monthKey: periodMonthKey,
+        circuits: relevantCircuits,
+        circuitRevs: rRes.data || [],
+        propsById,
+        partnersById,
+      }).filter((i) => i.partnerId === partner.id);
+
+      for (const item of circuitItems) {
+        grossRevenue += item.aaaShare;
+        commissionTotal += item.commission;
+        lineItems.push({
+          stream_type: 'DATA_CIRCUIT',
+          property_id: item.propertyId,
+          property_name: `${item.propertyName} — Data Circuit (${item.carrierName}${item.bandwidth ? ` ${item.bandwidth}` : ''})`,
+          address: 'Data Circuit Revenue Share',
+          monthly_price: item.aaaShare,
+          commission_rate: item.rate,
+          commission_amount: item.commission,
+        });
+      }
+    } catch {
+      // ignore if data_circuits tables not initialized
+    }
 
     const now = new Date();
     const invoiceNumber = `INV-${partner.name.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase()}-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}-${Math.floor(1000 + Math.random() * 9000)}`;

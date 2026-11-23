@@ -156,7 +156,7 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient() || (await createClient());
     const body = await request.json();
 
-    const { name, email, phone, company_name, default_commission_rate, status, notes } = body;
+    const { name, email, phone, company_name, default_commission_rate, default_data_circuit_commission_rate, status, notes } = body;
 
     if (!name || !name.trim()) {
       return NextResponse.json({ success: false, error: 'Partner name is required.' }, { status: 400 });
@@ -168,19 +168,30 @@ export async function POST(request: NextRequest) {
     const cleanEmail = email.trim().toLowerCase();
 
     // 1. Insert or update partner in partners table
-    const { data: newPartner, error: createErr } = await supabase
+    const insertPartnerPayload: Record<string, any> = {
+      name: name.trim(),
+      email: cleanEmail,
+      phone: phone ? phone.trim() : null,
+      company_name: company_name ? company_name.trim() : null,
+      default_commission_rate: default_commission_rate !== undefined ? Number(default_commission_rate) : 10.0,
+      default_data_circuit_commission_rate:
+        default_data_circuit_commission_rate !== undefined ? Number(default_data_circuit_commission_rate) : 0.0,
+      status: status || 'ACTIVE',
+      notes: notes ? notes.trim() : null,
+    };
+
+    let { data: newPartner, error: createErr } = await supabase
       .from('partners')
-      .insert({
-        name: name.trim(),
-        email: cleanEmail,
-        phone: phone ? phone.trim() : null,
-        company_name: company_name ? company_name.trim() : null,
-        default_commission_rate: default_commission_rate !== undefined ? Number(default_commission_rate) : 10.0,
-        status: status || 'ACTIVE',
-        notes: notes ? notes.trim() : null,
-      })
+      .insert(insertPartnerPayload)
       .select()
       .single();
+
+    if (createErr?.message?.includes('default_data_circuit_commission_rate')) {
+      delete insertPartnerPayload.default_data_circuit_commission_rate;
+      const retry = await supabase.from('partners').insert(insertPartnerPayload).select().single();
+      newPartner = retry.data;
+      createErr = retry.error;
+    }
 
     if (createErr) {
       return NextResponse.json({ success: false, error: createErr.message }, { status: 400 });

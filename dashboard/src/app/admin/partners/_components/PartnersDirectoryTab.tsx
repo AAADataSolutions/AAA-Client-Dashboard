@@ -165,7 +165,8 @@ export default function PartnersDirectoryTab({
                 <th className="py-3.5 px-4 whitespace-nowrap">PARTNER</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">EMAIL</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">PHONE NO.</th>
-                <th className="py-3.5 px-4 whitespace-nowrap">SHARE</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">VOICE SHARE</th>
+                <th className="py-3.5 px-4 whitespace-nowrap">CIRCUIT SHARE</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">NO. OF PROPERTIES ASSIGNED</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">MONTHLY RUN RATE</th>
                 <th className="py-3.5 px-4 whitespace-nowrap">STATUS</th>
@@ -175,14 +176,14 @@ export default function PartnersDirectoryTab({
             <tbody className="divide-y divide-slate-100 dark:divide-[#1f212c]">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
                     Loading partners...
                   </td>
                 </tr>
               ) : partners.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
+                  <td colSpan={9} className="py-12 text-center text-slate-400">
                     No partner records found matching your filter.
                   </td>
                 </tr>
@@ -239,7 +240,7 @@ export default function PartnersDirectoryTab({
                         )}
                       </td>
 
-                      {/* 4. SHARE */}
+                      {/* 4. VOICE SHARE */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className="font-black text-blue-600 dark:text-blue-400 text-xs">
@@ -256,6 +257,16 @@ export default function PartnersDirectoryTab({
                             Base: {partner.default_commission_rate}%
                           </span>
                         )}
+                      </td>
+
+                      {/* 5. CIRCUIT SHARE */}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span className="font-black text-indigo-600 dark:text-indigo-400 text-xs">
+                          {Number(partner.default_data_circuit_commission_rate || 0)}%
+                        </span>
+                        <span className="text-[10px] text-slate-400 block mt-0.5 font-normal">
+                          of AAA Share
+                        </span>
                       </td>
 
                       {/* 5. NO. OF PROPERTIES ASSIGNED */}

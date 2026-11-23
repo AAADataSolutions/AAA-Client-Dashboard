@@ -22,11 +22,14 @@ interface PartnerOverviewData {
     company_name?: string | null;
     email: string;
     default_commission_rate: number;
+    default_data_circuit_commission_rate?: number;
     status: string;
   };
   metrics: {
     totalEarned: number;
     monthlyRunRate: number;
+    voiceMonthlyRunRate?: number;
+    circuitMonthlyRunRate?: number;
     activePropertiesCount: number;
     totalGrossRevenue: number;
     pendingPayout: number;
@@ -91,8 +94,15 @@ export default function PartnerOverviewPage() {
             Welcome, {partner.name}
           </h1>
           <p className="text-xs text-blue-200 max-w-xl">
-            {partner.company_name ? `${partner.company_name} — ` : ''}Your default revenue share rate is{' '}
-            <strong className="text-white font-bold">{partner.default_commission_rate}%</strong>. Track active hotel accounts and submit payout invoices directly below.
+            {partner.company_name ? `${partner.company_name} — ` : ''}Your default property share rate is{' '}
+            <strong className="text-white font-bold">{partner.default_commission_rate}%</strong>
+            {Number(partner.default_data_circuit_commission_rate || 0) > 0 && (
+              <>
+                {' '}and data circuit share is{' '}
+                <strong className="text-white font-bold">{partner.default_data_circuit_commission_rate}%</strong>
+              </>
+            )}
+            . Track active hotel accounts and submit payout invoices directly below.
           </p>
         </div>
         <Link
@@ -135,7 +145,11 @@ export default function PartnerOverviewPage() {
             </span>
             <span className="text-xs text-slate-400 ml-1 font-semibold">/ month</span>
           </div>
-          <p className="text-[11px] text-slate-400 mt-1">Expected recurring revenue share</p>
+          <p className="text-[11px] text-slate-400 mt-1">
+            {Number(metrics.circuitMonthlyRunRate || 0) > 0
+              ? `Property: $${Number(metrics.voiceMonthlyRunRate || 0).toFixed(2)} + Circuits: $${Number(metrics.circuitMonthlyRunRate || 0).toFixed(2)}`
+              : 'Expected recurring revenue share'}
+          </p>
         </div>
 
         {/* Card 3: Active Managed Properties */}

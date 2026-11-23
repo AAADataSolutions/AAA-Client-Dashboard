@@ -176,7 +176,7 @@ export default function DataCircuitsAdminPage({
     setShowManageModal(true);
   };
 
-  const handleToggleMonthlyRevenue = async (circuit: any, currentReceived: boolean) => {
+  const handleToggleMonthlyRevenue = async (circuit: any, targetReceived: boolean) => {
     try {
       setTogglingCircuitId(circuit.id);
       const res = await fetch('/api/admin/data-circuits/monthly-revenue', {
@@ -185,14 +185,14 @@ export default function DataCircuitsAdminPage({
         body: JSON.stringify({
           data_circuit_id: circuit.id,
           month_key: selectedMonth,
-          revenue_received: !currentReceived,
+          revenue_received: targetReceived,
         }),
       });
       const json = await res.json();
       if (json.success) {
         showToast(
           'Revenue Status Updated',
-          !currentReceived
+          targetReceived
             ? `Marked as Received for ${selectedMonth}`
             : `Marked as Pending for ${selectedMonth}`
         );

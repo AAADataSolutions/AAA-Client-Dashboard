@@ -172,13 +172,31 @@ export async function handleStandardCircuitUpdate(db: any, id: string, existing:
   if (body.foc_pending_actions_notes !== undefined) updatePayload.foc_pending_actions_notes = body.foc_pending_actions_notes;
   if (body.technical_details !== undefined) updatePayload.technical_details = body.technical_details;
   if (body.internal_admin_notes !== undefined) updatePayload.internal_admin_notes = body.internal_admin_notes;
+  if (body.partner_id !== undefined) updatePayload.partner_id = body.partner_id || null;
+  if (body.partner_circuit_commission_override !== undefined) {
+    updatePayload.partner_circuit_commission_override =
+      body.partner_circuit_commission_override !== null &&
+      body.partner_circuit_commission_override !== '' &&
+      !isNaN(Number(body.partner_circuit_commission_override))
+        ? Number(body.partner_circuit_commission_override)
+        : null;
+  }
 
-  const { data: updated, error: updErr } = await db
+  let { data: updated, error: updErr } = await db
     .from('data_circuits')
     .update(updatePayload)
     .eq('id', id)
     .select('*')
     .single();
+
+  for (const col of ['partner_id', 'partner_circuit_commission_override']) {
+    if (updErr?.message?.includes(col)) {
+      delete updatePayload[col];
+      const retry = await db.from('data_circuits').update(updatePayload).eq('id', id).select('*').single();
+      updated = retry.data;
+      updErr = retry.error;
+    }
+  }
 
   if (updErr) {
     return NextResponse.json({ success: false, error: updErr.message }, { status: 400 });

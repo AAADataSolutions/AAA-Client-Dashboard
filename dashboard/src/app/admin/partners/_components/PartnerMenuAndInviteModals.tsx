@@ -191,6 +191,7 @@ export default function PartnerMenuAndInviteModals({
                     phone: menuPosition.partner.phone || '',
                     company_name: menuPosition.partner.company_name || '',
                     default_commission_rate: menuPosition.partner.default_commission_rate,
+                    default_data_circuit_commission_rate: Number(menuPosition.partner.default_data_circuit_commission_rate || 0),
                     status: menuPosition.partner.status === 'ACTIVE' ? 'ACTIVE' : 'INACTIVE',
                     notes: menuPosition.partner.notes || '',
                   });
