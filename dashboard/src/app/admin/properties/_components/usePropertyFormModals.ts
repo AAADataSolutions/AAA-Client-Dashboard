@@ -110,6 +110,9 @@ export function usePropertyFormModals({
       connectivity_type: (prop as any).connectivity_type || ((prop as any).data_circuit ? 'BOTH' : 'PORTED'),
       billing_status: ((prop as any).billing_status === 'BILLING_DONE' ? 'BILLING_DONE' : 'BILLING_PENDING') as 'BILLING_DONE' | 'BILLING_PENDING',
       billed_date: (prop as any).billed_date || null,
+      default_pbx_server_id: [1, 2, 3].includes(Number((prop as any).default_pbx_server_id))
+        ? Number((prop as any).default_pbx_server_id)
+        : 1,
       status: (prop.status as 'ACTIVE' | 'INACTIVE' | 'ARCHIVED') || 'ACTIVE',
     });
     setFormError(null);

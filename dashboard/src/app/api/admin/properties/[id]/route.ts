@@ -138,6 +138,9 @@ export async function PATCH(
     } else if (body.billed_date !== undefined) {
       updatePayload.billed_date = body.billed_date;
     }
+    if (body.default_pbx_server_id !== undefined && [1, 2, 3].includes(Number(body.default_pbx_server_id))) {
+      updatePayload.default_pbx_server_id = Number(body.default_pbx_server_id);
+    }
 
     let { data: updatedProp, error: propErr } = await db
       .from('properties')
@@ -146,10 +149,11 @@ export async function PATCH(
       .select()
       .single();
 
-    if (propErr && propErr.message && (propErr.message.includes('billed_date') || propErr.message.includes('server_id') || propErr.message.includes('vendor_id'))) {
+    if (propErr && propErr.message && (propErr.message.includes('billed_date') || propErr.message.includes('server_id') || propErr.message.includes('vendor_id') || propErr.message.includes('default_pbx_server_id'))) {
       if (propErr.message.includes('billed_date')) delete updatePayload.billed_date;
       if (propErr.message.includes('server_id')) delete updatePayload.server_id;
       if (propErr.message.includes('vendor_id')) delete updatePayload.vendor_id;
+      if (propErr.message.includes('default_pbx_server_id')) delete updatePayload.default_pbx_server_id;
       const retry = await db
         .from('properties')
         .update(updatePayload)

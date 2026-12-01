@@ -65,7 +65,7 @@ const navItems: NavItem[] = [
   {
     label: 'Services',
     icon: PhoneCall,
-    hideForSuperAdmin: true,
+    hideForSuperAdmin: false,
     children: [
       { label: 'Services and Lines', href: '/admin/services', icon: PhoneCall },
       { label: 'Call Forwarding', href: '/admin/call-forwarding', icon: GitBranch },

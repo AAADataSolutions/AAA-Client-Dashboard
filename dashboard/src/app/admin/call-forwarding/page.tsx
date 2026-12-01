@@ -13,9 +13,11 @@ import {
   Server,
   Loader2,
   FileClock,
+  ShieldBan,
 } from 'lucide-react';
 import { CallForwardingItem, ForwardingTarget, SavedContact } from './_components/types';
 import { ConfigureForwardingModal } from './_components/ConfigureForwardingModal';
+import { BlacklistManagerPanel } from '@/components/pbx/BlacklistManagerPanel';
 
 export default function AdminCallForwardingPage() {
   const [items, setItems] = useState<CallForwardingItem[]>([]);
@@ -31,6 +33,7 @@ export default function AdminCallForwardingPage() {
   const [search, setSearch] = useState('');
   const [serverFilter, setServerFilter] = useState('ALL');
   const [stateFilter, setStateFilter] = useState('ALL');
+  const [activeTab, setActiveTab] = useState<'FORWARDING' | 'BLACKLIST'>('FORWARDING');
 
   // Manage Modal state
   const [selectedItem, setSelectedItem] = useState<CallForwardingItem | null>(null);
@@ -254,10 +257,6 @@ export default function AdminCallForwardingPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
-            <Radio className="w-3.5 h-3.5" />
-            <span>FreePBX Cluster Integration (PBX 115 • PBX 142 • PBX 240)</span>
-          </div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Call Forwarding &amp; DID Routing Control
           </h1>
@@ -312,6 +311,54 @@ export default function AdminCallForwardingPage() {
         </div>
       </div>
 
+      {/* Section Tabs: DID Forwarding vs Blacklist Callers */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#222430] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('FORWARDING')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+            activeTab === 'FORWARDING'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-[#13151c] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#222430]'
+          }`}
+        >
+          <PhoneForwarded className="w-3.5 h-3.5" />
+          <span>DID Call Forwarding</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('BLACKLIST')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+            activeTab === 'BLACKLIST'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-white dark:bg-[#13151c] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#222430]'
+          }`}
+        >
+          <ShieldBan className="w-3.5 h-3.5" />
+          <span>Blacklist Callers</span>
+        </button>
+      </div>
+
+      {activeTab === 'BLACKLIST' ? (
+        <BlacklistManagerPanel
+          apiBasePath="/api/admin/blacklist"
+          properties={Array.from(
+            new Map(
+              items
+                .filter((i) => i.property_id)
+                .map((i) => [i.property_id!, { id: i.property_id!, name: i.property_name }])
+            ).values()
+          )}
+          dids={items.map((i) => ({
+            id: i.id,
+            property_id: i.property_id,
+            phone_number: i.phone_number,
+            normalized_did: i.normalized_did,
+          }))}
+          onToast={(title, msg, type) => showToast(title, msg, type)}
+        />
+      ) : (
+        <>
       {/* Filters Bar */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430] flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
@@ -485,6 +532,8 @@ export default function AdminCallForwardingPage() {
           </table>
         </div>
       </div>
+        </>
+      )}
 
       <ConfigureForwardingModal
         selectedItem={selectedItem}

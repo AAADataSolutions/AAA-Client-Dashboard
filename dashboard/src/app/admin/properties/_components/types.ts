@@ -111,6 +111,7 @@ export interface PropertyFormData {
   connectivity_type: 'PORTED' | 'DATA_CIRCUITED' | 'BOTH';
   billing_status: 'BILLING_DONE' | 'BILLING_PENDING';
   billed_date?: string | null;
+  default_pbx_server_id?: number;
   status: 'ACTIVE' | 'INACTIVE' | 'ARCHIVED';
 }
 
@@ -157,6 +158,7 @@ export const getDefaultPropertyFormData = (): PropertyFormData => ({
   connectivity_type: 'PORTED',
   billing_status: 'BILLING_PENDING',
   billed_date: null,
+  default_pbx_server_id: 1,
   status: 'ACTIVE',
 });
 

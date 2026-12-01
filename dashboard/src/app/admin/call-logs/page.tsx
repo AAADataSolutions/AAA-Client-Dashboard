@@ -18,6 +18,8 @@ import {
   XCircle,
   Loader2,
   PhoneForwarded,
+  Printer,
+  FileSpreadsheet,
 } from 'lucide-react';
 
 interface CdrCall {
@@ -143,6 +145,23 @@ export default function AdminCdrLogsPage() {
     URL.revokeObjectURL(url);
   };
 
+  const handleExportExcel = () => {
+    const tableRows = filteredCalls
+      .map(
+        (c) =>
+          `<tr><td>${c.date_time}</td><td>${c.call_type}</td><td>${c.property_name}</td><td>${c.pbx_server_label}</td><td>${c.phone_number}</td><td>${c.src}</td><td>${c.dst}</td><td>${c.duration}</td><td>${c.disposition}</td></tr>`
+      )
+      .join('');
+    const html = `<table><thead><tr><th>Date & Time</th><th>Call Type</th><th>Property</th><th>PBX Server</th><th>DID</th><th>Source</th><th>Destination</th><th>Duration (sec)</th><th>Status</th></tr></thead><tbody>${tableRows}</tbody></table>`;
+    const blob = new Blob([html], { type: 'application/vnd.ms-excel' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `cdr_logs_${actionTab}_${fromDate}_to_${toDate}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <div className="space-y-6 pb-12">
       {/* Header */}
@@ -171,10 +190,26 @@ export default function AdminCdrLogsPage() {
           <button
             onClick={handleExportCsv}
             disabled={filteredCalls.length === 0}
-            className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer transition disabled:opacity-50"
+            className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:text-slate-900 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export CSV</span>
+            <span>CSV</span>
+          </button>
+          <button
+            onClick={handleExportExcel}
+            disabled={filteredCalls.length === 0}
+            className="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+          >
+            <FileSpreadsheet className="w-3.5 h-3.5" />
+            <span>Excel</span>
+          </button>
+          <button
+            onClick={() => window.print()}
+            disabled={filteredCalls.length === 0}
+            className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>PDF / Print</span>
           </button>
           <button
             onClick={fetchCdrLogs}

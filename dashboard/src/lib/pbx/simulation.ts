@@ -206,5 +206,15 @@ export function buildSimulatedPbxResponse<T = any>(endpointPath: string, payload
     };
   }
 
+  if (endpointPath.includes('blacklist_api.php')) {
+    return {
+      success: true,
+      simulated: true,
+      httpStatus: 200,
+      message: 'Blacklist operation simulated (awaiting live blacklist_api.php endpoint).',
+      data: { blocked_numbers: payload.blocked_numbers || [] } as any,
+    };
+  }
+
   return { success: true, simulated: true, httpStatus: 200 };
 }

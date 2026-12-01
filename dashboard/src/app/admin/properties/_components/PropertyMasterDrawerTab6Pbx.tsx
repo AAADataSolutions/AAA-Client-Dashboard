@@ -4,6 +4,7 @@ import React from 'react';
 import { PhoneCall, FileText } from 'lucide-react';
 import { PropertyRecord } from '@/store/slices/propertiesSlice';
 import { DrawerTabType } from './types';
+import { BlacklistManagerPanel } from '@/components/pbx/BlacklistManagerPanel';
 
 interface PropertyMasterDrawerTab6PbxProps {
   drawerTab: DrawerTabType;
@@ -112,6 +113,19 @@ export function PropertyMasterDrawerTab6Pbx({
           ))}
         </div>
       )}
+
+      {/* Per-Property Blacklist Callers */}
+      <BlacklistManagerPanel
+        apiBasePath="/api/admin/blacklist"
+        properties={[{ id: selectedPropForDrawer.id, name: selectedPropForDrawer.name }]}
+        dids={(propertyDrawerData?.services || []).map((svc: any) => ({
+          id: svc.id,
+          property_id: selectedPropForDrawer.id,
+          phone_number: svc.did_number || svc.phone_number || svc.normalized_did || svc.service_name,
+          normalized_did: svc.normalized_did,
+        }))}
+        lockedPropertyId={selectedPropForDrawer.id}
+      />
     </div>
   );
 }

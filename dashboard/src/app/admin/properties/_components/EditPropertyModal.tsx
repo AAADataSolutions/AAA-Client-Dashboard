@@ -225,6 +225,19 @@ export function EditPropertyModal({
                 </div>
 
                 <div className="space-y-1">
+                  <label className="font-bold text-black dark:text-white block">Default PBX Server (Call Forwarding)</label>
+                  <select
+                    value={formData.default_pbx_server_id || 1}
+                    onChange={(e) => setFormData({ ...formData, default_pbx_server_id: Number(e.target.value) })}
+                    className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white text-xs cursor-pointer focus:outline-none focus:border-blue-500"
+                  >
+                    <option value={1}>Server 1 — PBX 115</option>
+                    <option value={2}>Server 2 — PBX 142</option>
+                    <option value={3}>Server 3 — PBX 240</option>
+                  </select>
+                </div>
+
+                <div className="space-y-1">
                   <label className="font-bold text-black dark:text-white block">Assigned Server</label>
                   <select
                     value={formData.server_id}

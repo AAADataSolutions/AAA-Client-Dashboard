@@ -390,6 +390,9 @@ export async function POST(request: NextRequest) {
       billed_date: body.billed_date !== undefined
         ? body.billed_date
         : (body.billing_status === 'BILLING_DONE' ? (resolvedOnboardingDate || new Date().toISOString().slice(0, 10)) : null),
+      default_pbx_server_id: [1, 2, 3].includes(Number(body.default_pbx_server_id))
+        ? Number(body.default_pbx_server_id)
+        : 1,
       status: resolvedStatus,
     };
 
@@ -399,10 +402,11 @@ export async function POST(request: NextRequest) {
       .select()
       .single();
 
-    if (propErr && propErr.message && (propErr.message.includes('billed_date') || propErr.message.includes('server_id') || propErr.message.includes('vendor_id'))) {
+    if (propErr && propErr.message && (propErr.message.includes('billed_date') || propErr.message.includes('server_id') || propErr.message.includes('vendor_id') || propErr.message.includes('default_pbx_server_id'))) {
       if (propErr.message.includes('billed_date')) delete propInsertPayload.billed_date;
       if (propErr.message.includes('server_id')) delete propInsertPayload.server_id;
       if (propErr.message.includes('vendor_id')) delete propInsertPayload.vendor_id;
+      if (propErr.message.includes('default_pbx_server_id')) delete propInsertPayload.default_pbx_server_id;
       const retry = await db
         .from('properties')
         .insert(propInsertPayload)

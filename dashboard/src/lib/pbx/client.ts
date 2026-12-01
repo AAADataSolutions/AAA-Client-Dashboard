@@ -18,8 +18,18 @@ export * from './simulation';
 
 function getPbxConfig() {
   const baseUrl = (process.env.PBX_PORTAL_BASE_URL || process.env.API_BASE_URL || '').trim().replace(/\/+$/, '');
-  const username = (process.env.PBX_PORTAL_API_USERNAME || process.env.API_USERNAME || '').trim();
-  const password = (process.env.PBX_PORTAL_API_PASSWORD || process.env.API_PASSWORD || '').trim();
+  const username = (
+    process.env.PBX_PORTAL_API_USERNAME ||
+    process.env.PBX_PORTAL_BASIC_AUTH_USER ||
+    process.env.API_USERNAME ||
+    ''
+  ).trim();
+  const password = (
+    process.env.PBX_PORTAL_API_PASSWORD ||
+    process.env.PBX_PORTAL_BASIC_AUTH_PASS ||
+    process.env.API_PASSWORD ||
+    ''
+  ).trim();
   const isConfigured = Boolean(baseUrl && !baseUrl.includes('YOUR_DOMAIN') && !baseUrl.includes('<approved-api-host>') && username && password);
   return { baseUrl, username, password, isConfigured };
 }
@@ -461,5 +471,49 @@ export async function pbxGetCdrLogs(params: {
       property_id: params.property_id,
       service_id: params.service_id,
     }
+  );
+}
+
+export async function pbxAddBlacklistedNumbers(params: {
+  username: string;
+  server_id: PbxServerId;
+  did: string;
+  property_name?: string;
+  blocked_numbers: string[];
+  organization_id?: string | null;
+  property_id?: string | null;
+}) {
+  return callPbxEndpoint(
+    '/api_v1/blacklist_api.php',
+    {
+      action: 'add',
+      username: params.username,
+      server_id: Number(params.server_id) || 1,
+      did: params.did === 'ALL' ? 'ALL' : normalizeDid(params.did),
+      property_name: params.property_name || '',
+      blocked_numbers: params.blocked_numbers,
+    },
+    { organization_id: params.organization_id, property_id: params.property_id }
+  );
+}
+
+export async function pbxRemoveBlacklistedNumber(params: {
+  username: string;
+  server_id: PbxServerId;
+  did: string;
+  blocked_number: string;
+  organization_id?: string | null;
+  property_id?: string | null;
+}) {
+  return callPbxEndpoint(
+    '/api_v1/blacklist_api.php',
+    {
+      action: 'remove',
+      username: params.username,
+      server_id: Number(params.server_id) || 1,
+      did: params.did === 'ALL' ? 'ALL' : normalizeDid(params.did),
+      blocked_number: normalizeDid(params.blocked_number),
+    },
+    { organization_id: params.organization_id, property_id: params.property_id }
   );
 }

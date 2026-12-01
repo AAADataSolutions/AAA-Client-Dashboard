@@ -52,7 +52,7 @@ export async function GET(request: NextRequest) {
     const toDate = formatToPbxDatetime(searchParams.get('to'), true);
 
     // Fetch available DIDs so the UI dropdown has all DIDs, properties, and servers
-    const { data: rawServices } = await db
+    let { data: rawServices, error: svcErr } = await db
       .from('services')
       .select(`
         id,
@@ -70,12 +70,42 @@ export async function GET(request: NextRequest) {
       `)
       .order('created_at', { ascending: false });
 
-    const { data: allProps } = await db
+    if (svcErr && svcErr.message?.includes('does not exist')) {
+      const retrySvc = await db
+        .from('services')
+        .select(`
+          id,
+          service_name,
+          phone_number,
+          property_id,
+          property_links:organization_property_services(
+            org_property:organization_properties(
+              property:properties(id, name, main_phone),
+              organization:organizations(id, name, email)
+            )
+          )
+        `)
+        .order('created_at', { ascending: false });
+      rawServices = retrySvc.data as any;
+    }
+
+    let { data: allProps, error: propsErr } = await db
       .from('properties')
       .select('id, name, main_phone, default_pbx_server_id');
-    const { data: allOrgProps } = await db
+    if (propsErr && propsErr.message?.includes('does not exist')) {
+      const retryProps = await db.from('properties').select('id, name, main_phone');
+      allProps = retryProps.data as any;
+    }
+
+    let { data: allOrgProps, error: opErr } = await db
       .from('organization_properties')
       .select('property_id, organization:organizations(id, name, email, portal_username)');
+    if (opErr && opErr.message?.includes('does not exist')) {
+      const retryOp = await db
+        .from('organization_properties')
+        .select('property_id, organization:organizations(id, name, email)');
+      allOrgProps = retryOp.data as any;
+    }
 
     const propMap = new Map<string, any>();
     (allProps || []).forEach((p: any) => propMap.set(p.id, p));

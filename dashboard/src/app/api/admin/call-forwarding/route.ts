@@ -27,8 +27,8 @@ export async function GET(request: NextRequest) {
     const serverFilter = searchParams.get('server_id') || 'ALL';
     const stateFilter = searchParams.get('state') || 'ALL';
 
-    // 1. Fetch all services with property & organization links
-    const { data: rawServices, error } = await db
+    // 1. Fetch all services with property & organization links (fallback if PBX columns not yet migrated)
+    let { data: rawServices, error } = await db
       .from('services')
       .select(`
         *,
@@ -44,17 +44,50 @@ export async function GET(request: NextRequest) {
       `)
       .order('created_at', { ascending: false });
 
+    if (error && error.message?.includes('does not exist')) {
+      const retry = await db
+        .from('services')
+        .select(`
+          *,
+          service_type:service_types(id, name),
+          property_links:organization_property_services(
+            id,
+            org_property:organization_properties(
+              id,
+              property:properties(id, name, city, state, address, main_phone, general_manager_name, general_manager_phone),
+              organization:organizations(id, name, email, phone)
+            )
+          )
+        `)
+        .order('created_at', { ascending: false });
+      rawServices = retry.data;
+      error = retry.error;
+    }
+
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
 
     // Also fetch all properties & organizations for direct property_id lookup fallback
-    const { data: allProps } = await db
+    let { data: allProps, error: propsErr } = await db
       .from('properties')
       .select('id, name, city, state, address, main_phone, general_manager_name, general_manager_phone, default_pbx_server_id');
-    const { data: allOrgProps } = await db
+    if (propsErr && propsErr.message?.includes('does not exist')) {
+      const retryProps = await db
+        .from('properties')
+        .select('id, name, city, state, address, main_phone, general_manager_name, general_manager_phone');
+      allProps = retryProps.data as any;
+    }
+
+    let { data: allOrgProps, error: opErr } = await db
       .from('organization_properties')
       .select('id, property_id, organization_id, organization:organizations(id, name, email, phone, portal_username, portal_user_id)');
+    if (opErr && opErr.message?.includes('does not exist')) {
+      const retryOp = await db
+        .from('organization_properties')
+        .select('id, property_id, organization_id, organization:organizations(id, name, email, phone)');
+      allOrgProps = retryOp.data as any;
+    }
 
     const propMap = new Map<string, any>();
     (allProps || []).forEach((p: any) => propMap.set(p.id, p));
@@ -266,7 +299,7 @@ export async function POST(request: NextRequest) {
 
       // Update service record in Supabase
       if (service_id) {
-        await db
+        const { error: updErr } = await db
           .from('services')
           .update({
             pbx_server_id: pbxServerId,
@@ -278,6 +311,14 @@ export async function POST(request: NextRequest) {
             forwarding_updated_by: user?.id || null,
           })
           .eq('id', service_id);
+
+        if (updErr) {
+          console.error('[Call Forwarding] Failed to update services row:', updErr.message);
+          return NextResponse.json(
+            { success: false, error: `PBX updated, but failed to save state in Supabase: ${updErr.message}` },
+            { status: 500 }
+          );
+        }
       }
 
       // Save new contacts to call_forwarding_contacts for future quick selection
@@ -457,6 +498,13 @@ export async function POST(request: NextRequest) {
             }
           } catch {}
         }
+      }
+
+      if (!statusRes.success) {
+        return NextResponse.json(
+          { success: false, error: statusRes.message || 'Failed to fetch live status from PBX portal.' },
+          { status: 400 }
+        );
       }
 
       if (service_id && statusRes.success && !statusRes.simulated && statusRes.data) {

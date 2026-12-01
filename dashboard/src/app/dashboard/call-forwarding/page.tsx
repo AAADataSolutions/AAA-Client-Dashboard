@@ -6,11 +6,14 @@ import {
   Radio,
   Search,
   RefreshCw,
+  PhoneForwarded,
+  ShieldBan,
 } from 'lucide-react';
 import { useToast } from '@/components/client/ClientToast';
 import { ClientDidItem, ForwardingTarget, SavedContact } from './_components/types';
 import { CallForwardingModal } from './_components/CallForwardingModal';
 import { CallForwardingTableView } from './_components/CallForwardingTableView';
+import { BlacklistManagerPanel } from '@/components/pbx/BlacklistManagerPanel';
 
 export default function ClientCallForwardingPage() {
   const toast = useToast();
@@ -26,6 +29,7 @@ export default function ClientCallForwardingPage() {
   const [search, setSearch] = useState('');
   const [propertyFilter, setPropertyFilter] = useState('ALL');
   const [stateFilter, setStateFilter] = useState('ALL');
+  const [activeTab, setActiveTab] = useState<'FORWARDING' | 'BLACKLIST'>('FORWARDING');
 
   // Modal state
   const [selectedItem, setSelectedItem] = useState<ClientDidItem | null>(null);
@@ -231,6 +235,48 @@ export default function ClientCallForwardingPage() {
         </div>
       </div>
 
+      {/* Section Tabs */}
+      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-[#222430] pb-2">
+        <button
+          type="button"
+          onClick={() => setActiveTab('FORWARDING')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+            activeTab === 'FORWARDING'
+              ? 'bg-blue-600 text-white shadow-xs'
+              : 'bg-white dark:bg-[#13151c] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#222430]'
+          }`}
+        >
+          <PhoneForwarded className="w-3.5 h-3.5" />
+          <span>Call Forwarding</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab('BLACKLIST')}
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 cursor-pointer transition ${
+            activeTab === 'BLACKLIST'
+              ? 'bg-rose-600 text-white shadow-xs'
+              : 'bg-white dark:bg-[#13151c] text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-[#222430]'
+          }`}
+        >
+          <ShieldBan className="w-3.5 h-3.5" />
+          <span>Blacklist Callers</span>
+        </button>
+      </div>
+
+      {activeTab === 'BLACKLIST' ? (
+        <BlacklistManagerPanel
+          apiBasePath="/api/client/blacklist"
+          properties={properties}
+          dids={items.map((i) => ({
+            id: i.id,
+            property_id: i.property_id,
+            phone_number: i.phone_number,
+            normalized_did: i.normalized_did,
+          }))}
+          onToast={(title, msg, type) => (type === 'error' ? toast.error(msg) : toast.success(msg))}
+        />
+      ) : (
+        <>
       {/* Filters */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430] flex flex-col sm:flex-row items-center gap-3">
         <div className="relative flex-1 w-full">
@@ -276,6 +322,8 @@ export default function ClientCallForwardingPage() {
         onDisableForwarding={handleDisableForwarding}
         onOpenModal={handleOpenModal}
       />
+        </>
+      )}
 
       {/* Modal */}
       <CallForwardingModal
