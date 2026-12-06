@@ -494,7 +494,7 @@ export default function AdminCallForwardingPage() {
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-slate-100 dark:bg-[#1e202b] text-slate-600 dark:text-slate-400">
                             <span className="w-2 h-2 rounded-full bg-slate-400" />
-                            OFF (Normal PBX)
+                            OFF
                           </span>
                         )}
                       </td>

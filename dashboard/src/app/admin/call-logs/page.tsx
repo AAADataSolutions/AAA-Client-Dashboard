@@ -172,9 +172,6 @@ export default function AdminCdrLogsPage() {
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Call Logs &amp; Emergency 911 CDR Explorer
           </h1>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-            Inspect incoming, outgoing, and emergency (911 / 933 / 988) call records across PBX 115, PBX 142, and PBX 240.
-          </p>
         </div>
 
         <div className="flex items-center gap-2.5">
