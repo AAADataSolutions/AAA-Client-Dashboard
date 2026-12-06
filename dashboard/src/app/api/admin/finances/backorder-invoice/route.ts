@@ -11,27 +11,58 @@ export async function GET(request: NextRequest) {
     const supabase = createAdminClient() || (await createClient());
     const { searchParams } = new URL(request.url);
     const partnerId = searchParams.get('partner_id');
-    const periodMonth = searchParams.get('period_month'); // YYYY-MM
+    const periodMonth = searchParams.get('period_month') || new Date().toISOString().slice(0, 7); // YYYY-MM
 
     if (!partnerId) {
-      return NextResponse.json({ success: true, properties: [] });
+      return NextResponse.json({ success: true, properties: [], data_circuits: [] });
     }
 
-    const { data: props, error } = await supabase
-      .from('properties')
-      .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, created_at, status')
-      .eq('partner_id', partnerId)
-      .order('created_at', { ascending: true });
+    const [{ data: props, error }, { data: partner }] = await Promise.all([
+      supabase
+        .from('properties')
+        .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, created_at, status')
+        .eq('partner_id', partnerId)
+        .order('created_at', { ascending: true }),
+      supabase.from('partners').select('*').eq('id', partnerId).maybeSingle(),
+    ]);
 
     if (error) {
       return NextResponse.json({ success: false, error: error.message }, { status: 400 });
     }
 
     const allProps = props || [];
+    let circuitItems: any[] = [];
+    if (partner) {
+      try {
+        const [dcRes, dcRevRes, allPropsForDcRes] = await Promise.all([
+          supabase.from('data_circuits').select('*'),
+          supabase
+            .from('data_circuit_monthly_revenues')
+            .select('*')
+            .eq('month_key', periodMonth)
+            .eq('revenue_received', true),
+          supabase.from('properties').select('id, name, partner_id'),
+        ]);
+        const propsById = new Map<string, any>(
+          (allPropsForDcRes.data || []).map((p: any) => [p.id, p])
+        );
+        const partnersById = new Map<string, any>([[partner.id, partner]]);
+        circuitItems = computeCircuitPartnerCommissionsForMonth({
+          monthKey: periodMonth,
+          circuits: dcRes.data || [],
+          circuitRevs: dcRevRes.data || [],
+          propsById,
+          partnersById,
+        }).filter((item) => item.partnerId === partner.id);
+      } catch {
+        circuitItems = [];
+      }
+    }
 
     return NextResponse.json({
       success: true,
       properties: allProps,
+      data_circuits: circuitItems,
       total_partner_properties: allProps.length,
       eligible_count: allProps.length,
     });
@@ -45,7 +76,7 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient() || (await createClient());
     const body = await request.json();
 
-    const { partner_id, period_month, property_ids, custom_commission_rate, override_property_rates, status, notes, send_email } = body;
+    const { partner_id, period_month, property_ids, circuit_ids, custom_commission_rate, override_property_rates, status, notes, send_email } = body;
 
     if (!partner_id) {
       return NextResponse.json({ success: false, error: 'Partner ID is required.' }, { status: 400 });
@@ -77,7 +108,7 @@ export async function POST(request: NextRequest) {
     const monthCode = `${year}${String(month + 1).padStart(2, '0')}`;
     const periodMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
 
-    // 3. Fetch properties, org assignments, active services, and data circuits for this period
+    // 3. Fetch properties and org assignments for this period
     let query = supabase
       .from('properties')
       .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, status, onboarding_date, created_at');
@@ -87,19 +118,9 @@ export async function POST(request: NextRequest) {
       query = query.eq('partner_id', partner_id);
     }
 
-    const [propsRes, orgPropsRes, servicesRes] = await Promise.all([
+    const [propsRes, orgPropsRes] = await Promise.all([
       query,
       supabase.from('organization_properties').select('property_id'),
-      supabase.from('services').select(`
-        id,
-        status,
-        price,
-        monthly_price,
-        created_at,
-        property_links:organization_property_services(
-          org_property:organization_properties(property_id)
-        )
-      `),
     ]);
 
     if (propsRes.error) {
@@ -109,24 +130,6 @@ export async function POST(request: NextRequest) {
     const assignedPropIdSet = new Set(
       (orgPropsRes.data || []).map((op: any) => op.property_id).filter(Boolean)
     );
-
-    const servicesByPropId = new Map<string, any[]>();
-    (servicesRes.data || []).forEach((s: any) => {
-      if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
-      const links = Array.isArray(s.property_links)
-        ? s.property_links
-        : s.property_links
-        ? [s.property_links]
-        : [];
-      links.forEach((l: any) => {
-        const pId = l?.org_property?.property_id;
-        if (pId) {
-          const list = servicesByPropId.get(pId) || [];
-          list.push(s);
-          servicesByPropId.set(pId, list);
-        }
-      });
-    });
 
     const rawProperties = propsRes.data || [];
     const hasExplicitSelection = Array.isArray(property_ids) && property_ids.length > 0;
@@ -165,12 +168,8 @@ export async function POST(request: NextRequest) {
           ? Number(p.partner_commission_override)
           : defaultRate;
 
-      const basePrice = Number(p.monthly_price || 0);
-      const propServices = (servicesByPropId.get(p.id) || []).reduce((sum: number, s: any) => {
-        const sMonth = s.created_at ? String(s.created_at).substring(0, 7) : '9999-99';
-        return sMonth <= periodMonthKey ? sum + Number(s.price || s.monthly_price || 0) : sum;
-      }, 0);
-      const price = Math.round((basePrice + propServices) * 100) / 100;
+      // properties.monthly_price already includes base_price + active services + Ray Baum
+      const price = Math.round(Number(p.monthly_price || 0) * 100) / 100;
       const commission = Math.round(price * (rate / 100) * 100) / 100;
 
       grossRevenue += price;
@@ -182,8 +181,6 @@ export async function POST(request: NextRequest) {
         property_name: p.name,
         address: [p.address, p.city, p.state].filter(Boolean).join(', '),
         monthly_price: price,
-        base_monthly_price: basePrice,
-        services_monthly_price: Math.round(propServices * 100) / 100,
         commission_rate: rate,
         commission_amount: commission,
       };
@@ -213,8 +210,10 @@ export async function POST(request: NextRequest) {
         partnersById,
       });
 
+      const hasSelectedCircuits = Array.isArray(circuit_ids);
       for (const item of circuitItems) {
         if (item.partnerId !== partner.id) continue;
+        if (hasSelectedCircuits && !circuit_ids.includes(item.circuitId)) continue;
         grossRevenue += item.aaaShare;
         totalCommission += item.commission;
         lineItems.push({

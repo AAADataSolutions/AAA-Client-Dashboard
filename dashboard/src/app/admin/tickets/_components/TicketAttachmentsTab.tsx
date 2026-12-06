@@ -43,7 +43,14 @@ export default function TicketAttachmentsTab({ data, onZoomImage }: TicketAttach
                   className="aspect-video bg-slate-100 dark:bg-[#16171d] relative cursor-pointer overflow-hidden flex items-center justify-center"
                 >
                   {att.url ? (
-                    <img src={att.url} alt={att.file_name} className="w-full h-full object-cover group-hover:scale-105 transition duration-200" />
+                    <img
+                      src={att.url}
+                      alt={att.file_name}
+                      onError={(e) => {
+                        (e.currentTarget as HTMLImageElement).style.display = 'none';
+                      }}
+                      className="w-full h-full object-cover group-hover:scale-105 transition duration-200"
+                    />
                   ) : (
                     <FileImage className="w-8 h-8 text-slate-300" />
                   )}

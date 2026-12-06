@@ -86,12 +86,15 @@ export async function GET(request: NextRequest) {
       // Exclude internal notes from comments count for client view
       const visibleComments = (t.comments || []).filter((c: any) => !c.is_internal);
 
-      // Find the last admin reply (from SUPER_ADMIN or SUB_SUPER_ADMIN)
-      const adminReplies = visibleComments
-        .filter((c: any) => c.author?.role === 'SUPER_ADMIN' || c.author?.role === 'SUB_SUPER_ADMIN')
-        .sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
-
-      const lastAdminReply = adminReplies.length > 0 ? adminReplies[0] : null;
+      // Find the latest visible reply (whether from Support or Client)
+      const sortedVisible = [...visibleComments].sort(
+        (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      const latestReply = sortedVisible.length > 0 ? sortedVisible[0] : null;
+      const latestUpdatedAt =
+        latestReply && new Date(latestReply.created_at).getTime() > new Date(t.updated_at || t.created_at).getTime()
+          ? latestReply.created_at
+          : t.updated_at || t.created_at;
 
       return {
         id: t.id,
@@ -109,17 +112,21 @@ export async function GET(request: NextRequest) {
         created_by_phone: t.creator?.phone_number || '',
         assigned_to_name: t.assignee?.full_name || 'Engineering Support',
         comments_count: visibleComments.length,
-        last_reply: lastAdminReply
+        last_reply: latestReply
           ? {
-              content: lastAdminReply.content,
-              created_at: lastAdminReply.created_at,
-              author_name: lastAdminReply.author?.full_name || 'Admin Support',
+              content: latestReply.content,
+              created_at: latestReply.created_at,
+              author_name:
+                latestReply.author?.full_name ||
+                (latestReply.author?.role === 'SUPER_ADMIN' || latestReply.author?.role === 'SUB_SUPER_ADMIN'
+                  ? 'Admin Support'
+                  : 'User'),
             }
           : null,
         resolved_at: t.resolved_at,
         closed_at: t.closed_at,
         created_at: t.created_at,
-        updated_at: t.updated_at,
+        updated_at: latestUpdatedAt,
       };
     });
 

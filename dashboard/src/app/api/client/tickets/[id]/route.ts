@@ -84,17 +84,26 @@ export async function GET(
       .filter((c: any) => !c.is_internal)
       .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-    // Generate direct Supabase public URLs for attachments
+    // Generate signed URLs (works for both private and public buckets) with public URL fallback
+    const storageClient = createAdminClient() || supabase;
     const attachmentsWithUrls = await Promise.all(
       (ticket.attachments || []).map(async (att: any) => {
         let url = '';
         if (att.storage_path?.startsWith('http') || att.storage_path?.startsWith('data:')) {
           url = att.storage_path;
         } else if (att.storage_path) {
-          const { data: publicData } = supabase.storage
+          const cleanPath = String(att.storage_path).replace(/^\/+/, '').replace(/^ticket-attachments\//, '');
+          const { data: signedData } = await storageClient.storage
             .from('ticket-attachments')
-            .getPublicUrl(att.storage_path);
-          url = publicData?.publicUrl || '';
+            .createSignedUrl(cleanPath, 3600);
+          if (signedData?.signedUrl) {
+            url = signedData.signedUrl;
+          } else {
+            const { data: publicData } = storageClient.storage
+              .from('ticket-attachments')
+              .getPublicUrl(cleanPath);
+            url = publicData?.publicUrl || '';
+          }
         }
         return {
           ...att,
@@ -244,13 +253,14 @@ export async function POST(
       updateData.status = 'IN_PROGRESS';
     }
 
-    await supabase
+    const adminDb = createAdminClient() || supabase;
+    await adminDb
       .from('tickets')
       .update(updateData)
       .eq('id', id);
 
     await syncTicketUpdateToOdoo({
-      db: createAdminClient() || supabase,
+      db: adminDb,
       ticketId: id,
       status: updateData.status,
       logNote: `[Client Reply] ${content.trim()}`,

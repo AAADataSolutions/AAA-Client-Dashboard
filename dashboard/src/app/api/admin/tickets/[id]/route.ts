@@ -69,17 +69,26 @@ export async function GET(
     const sortedComments = (ticket.comments || [])
       .sort((a: any, b: any) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
 
-    // Generate direct Supabase public URLs for attachments
+    // Generate signed URLs (works for both private and public buckets) with public URL fallback
+    const storageClient = createAdminClient() || supabase;
     const attachmentsWithUrls = await Promise.all(
       (ticket.attachments || []).map(async (att: any) => {
         let url = '';
         if (att.storage_path?.startsWith('http') || att.storage_path?.startsWith('data:')) {
           url = att.storage_path;
         } else if (att.storage_path) {
-          const { data: publicData } = supabase.storage
+          const cleanPath = String(att.storage_path).replace(/^\/+/, '').replace(/^ticket-attachments\//, '');
+          const { data: signedData } = await storageClient.storage
             .from('ticket-attachments')
-            .getPublicUrl(att.storage_path);
-          url = publicData?.publicUrl || '';
+            .createSignedUrl(cleanPath, 3600);
+          if (signedData?.signedUrl) {
+            url = signedData.signedUrl;
+          } else {
+            const { data: publicData } = storageClient.storage
+              .from('ticket-attachments')
+              .getPublicUrl(cleanPath);
+            url = publicData?.publicUrl || '';
+          }
         }
         return {
           ...att,

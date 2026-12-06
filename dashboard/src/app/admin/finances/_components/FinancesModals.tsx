@@ -31,14 +31,18 @@ export default function FinancesModals({
 
   const [candidateProperties, setCandidateProperties] = useState<any[]>([]);
   const [selectedPropertyIds, setSelectedPropertyIds] = useState<string[]>([]);
+  const [candidateCircuits, setCandidateCircuits] = useState<any[]>([]);
+  const [selectedCircuitIds, setSelectedCircuitIds] = useState<string[]>([]);
   const [loadingCandidates, setLoadingCandidates] = useState(false);
   const [backorderSubmitting, setBackorderSubmitting] = useState(false);
 
-  // Fetch candidate properties for the selected partner and month
+  // Fetch candidate properties & data circuits for the selected partner and month
   useEffect(() => {
     if (!showBackorderModal || !backorderForm.partner_id) {
       setCandidateProperties([]);
       setSelectedPropertyIds([]);
+      setCandidateCircuits([]);
+      setSelectedCircuitIds([]);
       return;
     }
 
@@ -51,8 +55,11 @@ export default function FinancesModals({
         const json = await res.json();
         if (json.success) {
           const props = json.properties || [];
+          const circuits = json.data_circuits || [];
           setCandidateProperties(props);
           setSelectedPropertyIds(props.map((p: any) => p.id));
+          setCandidateCircuits(circuits);
+          setSelectedCircuitIds(circuits.map((c: any) => c.circuitId));
         }
       } catch (err) {
         console.error('Failed to load candidate properties:', err);
@@ -66,8 +73,8 @@ export default function FinancesModals({
 
   const handleCreateBackorder = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (selectedPropertyIds.length === 0) {
-      alert('Please select at least one property to generate the commission invoice.');
+    if (selectedPropertyIds.length === 0 && selectedCircuitIds.length === 0) {
+      alert('Please select at least one property or data circuit to generate the commission invoice.');
       return;
     }
     try {
@@ -78,6 +85,7 @@ export default function FinancesModals({
         body: JSON.stringify({
           ...backorderForm,
           property_ids: selectedPropertyIds,
+          circuit_ids: selectedCircuitIds,
         }),
       });
       const json = await res.json();
@@ -93,6 +101,8 @@ export default function FinancesModals({
         });
         setSelectedPropertyIds([]);
         setCandidateProperties([]);
+        setSelectedCircuitIds([]);
+        setCandidateCircuits([]);
         onSuccess(Boolean(json.emailQueued));
       } else {
         alert(json.error || 'Failed to generate back-order invoice');
@@ -112,9 +122,9 @@ export default function FinancesModals({
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             exit={{ opacity: 0, scale: 0.95 }}
-            className="bg-white dark:bg-[#15161c] border border-slate-200 dark:border-[#222430] rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4"
+            className="bg-white dark:bg-[#15161c] border border-slate-200 dark:border-[#222430] rounded-2xl w-full max-w-lg max-h-[90vh] flex flex-col overflow-hidden p-6 shadow-xl space-y-4"
           >
-            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#222430] pb-3">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#222430] pb-3 shrink-0">
               <h3 className="font-bold text-base text-slate-900 dark:text-white">
                 Generate Back-Order Revenue Share Invoice
               </h3>
@@ -127,7 +137,8 @@ export default function FinancesModals({
               </button>
             </div>
 
-            <form onSubmit={handleCreateBackorder} className="space-y-3.5 text-xs">
+            <form onSubmit={handleCreateBackorder} className="flex flex-col flex-1 min-h-0">
+              <div className="flex-1 overflow-y-auto space-y-3.5 text-xs pr-1">
               <div>
                 <label className="block font-bold text-slate-700 dark:text-slate-300 mb-1">Partner *</label>
                 <select
@@ -257,11 +268,79 @@ export default function FinancesModals({
                     </div>
                   )}
 
+                  {/* Data Circuit Revenue Shares (separate rows) */}
+                  {!loadingCandidates && candidateCircuits.length > 0 && (
+                    <div className="space-y-1.5 pt-1">
+                      <div className="flex items-center justify-between">
+                        <label className="block font-bold text-slate-700 dark:text-slate-300">
+                          Data Circuit Revenue Shares ({selectedCircuitIds.length}/{candidateCircuits.length})
+                        </label>
+                        <div className="flex items-center gap-2 text-[10px]">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCircuitIds(candidateCircuits.map((c) => c.circuitId))}
+                            className="text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                          >
+                            Select All
+                          </button>
+                          <span className="text-slate-300">|</span>
+                          <button
+                            type="button"
+                            onClick={() => setSelectedCircuitIds([])}
+                            className="text-slate-400 hover:underline cursor-pointer"
+                          >
+                            Deselect All
+                          </button>
+                        </div>
+                      </div>
+                      <div className="max-h-32 overflow-y-auto space-y-1.5 p-2 bg-slate-50 dark:bg-[#1a1b24] rounded-xl border border-slate-200 dark:border-[#282a36]">
+                        {candidateCircuits.map((c) => {
+                          const isChecked = selectedCircuitIds.includes(c.circuitId);
+                          return (
+                            <label
+                              key={c.circuitId}
+                              className={`flex items-center justify-between p-2 rounded-lg cursor-pointer transition ${
+                                isChecked
+                                  ? 'bg-emerald-500/10 border border-emerald-500/20 text-slate-900 dark:text-white'
+                                  : 'hover:bg-slate-100 dark:hover:bg-[#20222e] text-slate-500'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 min-w-0">
+                                <input
+                                  type="checkbox"
+                                  checked={isChecked}
+                                  onChange={(e) => {
+                                    if (e.target.checked) {
+                                      setSelectedCircuitIds([...selectedCircuitIds, c.circuitId]);
+                                    } else {
+                                      setSelectedCircuitIds(selectedCircuitIds.filter((id) => id !== c.circuitId));
+                                    }
+                                  }}
+                                  className="rounded-sm border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0"
+                                />
+                                <span className="font-semibold text-xs truncate">
+                                  {c.propertyName} — Data Circuit ({c.carrierName}{c.bandwidth ? ` ${c.bandwidth}` : ''})
+                                </span>
+                              </div>
+                              <div className="text-right font-mono text-[11px] shrink-0 ml-2">
+                                <span>{formatCurrency(Number(c.aaaShare || 0))}</span>
+                                <span className="text-slate-400 text-[10px] ml-1.5">
+                                  ({c.rate}% = {formatCurrency(Number(c.commission || 0))})
+                                </span>
+                              </div>
+                            </label>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Summary preview */}
-                  {candidateProperties.length > 0 && selectedPropertyIds.length > 0 && (
+                  {(selectedPropertyIds.length > 0 || selectedCircuitIds.length > 0) && (
                     <div className="p-2.5 bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900/40 rounded-xl flex items-center justify-between font-mono text-xs text-blue-900 dark:text-blue-300">
                       <span>
-                        Total Invoice ({selectedPropertyIds.length} propert{selectedPropertyIds.length > 1 ? 'ies' : 'y'}):
+                        Total Invoice ({selectedPropertyIds.length} propert{selectedPropertyIds.length === 1 ? 'y' : 'ies'}
+                        {selectedCircuitIds.length > 0 ? ` + ${selectedCircuitIds.length} circuit${selectedCircuitIds.length === 1 ? '' : 's'}` : ''}):
                       </span>
                       <span className="font-bold">
                         {formatCurrency(
@@ -277,7 +356,10 @@ export default function FinancesModals({
                                       partnersList.find((ptr) => ptr.id === backorderForm.partner_id)?.default_commission_rate || 10
                                     );
                               return sum + Number(p.monthly_price || 0) * (rate / 100);
-                            }, 0)
+                            }, 0) +
+                            candidateCircuits
+                              .filter((c) => selectedCircuitIds.includes(c.circuitId))
+                              .reduce((sum, c) => sum + Number(c.commission || 0), 0)
                         )}
                       </span>
                     </div>
@@ -312,8 +394,9 @@ export default function FinancesModals({
                   </span>
                 </div>
               </label>
+              </div>
 
-              <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100 dark:border-[#222430]">
+              <div className="flex items-center justify-end gap-2.5 pt-3 mt-3 border-t border-slate-100 dark:border-[#222430] shrink-0 text-xs">
                 <button
                   type="button"
                   onClick={() => setShowBackorderModal(false)}

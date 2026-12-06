@@ -258,7 +258,14 @@ export default function TicketDetailsTab({
                 className="w-20 h-20 rounded-lg border border-slate-200 dark:border-[#2a2c3a] overflow-hidden bg-slate-100 dark:bg-[#15161c] relative group cursor-pointer"
               >
                 {att.url ? (
-                  <img src={att.url} alt={att.file_name} className="w-full h-full object-cover group-hover:scale-105 transition" />
+                  <img
+                    src={att.url}
+                    alt={att.file_name}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.display = 'none';
+                    }}
+                    className="w-full h-full object-cover group-hover:scale-105 transition"
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center">
                     <FileImage className="w-6 h-6 text-slate-400" />

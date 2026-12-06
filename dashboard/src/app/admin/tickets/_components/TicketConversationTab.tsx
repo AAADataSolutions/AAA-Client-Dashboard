@@ -165,7 +165,7 @@ export default function TicketConversationTab({
             </button>
           </div>
 
-          <div className="flex items-center gap-1.5">
+          {/* <div className="flex items-center gap-1.5">
             <span className="text-slate-400 text-[10.5px]">Status on send:</span>
             <select
               value={replyNextStatus}
@@ -180,7 +180,7 @@ export default function TicketConversationTab({
               <option value="RESOLVED">Resolved</option>
               <option value="CLOSED">Closed</option>
             </select>
-          </div>
+          </div> */}
         </div>
 
         {/* Text Composer Form */}

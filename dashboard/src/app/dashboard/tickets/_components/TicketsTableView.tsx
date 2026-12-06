@@ -90,11 +90,13 @@ export function TicketsTableView({
     if (!ticket.last_reply) return 'No reply yet';
     const date = new Date(ticket.last_reply.created_at);
     const now = new Date();
-    const diffMs = now.getTime() - date.getTime();
+    const diffMs = Math.max(0, now.getTime() - date.getTime());
+    const diffM = Math.floor(diffMs / (1000 * 60));
     const diffH = Math.floor(diffMs / (1000 * 60 * 60));
     const diffD = Math.floor(diffMs / (1000 * 60 * 60 * 24));
-    if (diffH < 1) return 'Just now';
-    if (diffH < 24) return `${diffH} hour${diffH !== 1 ? 's' : ''} ago`;
+    if (diffM < 1) return 'Just now';
+    if (diffM < 60) return `${diffM}m ago`;
+    if (diffH < 24) return `${diffH}h ago`;
     if (diffD === 1) return '1 day ago';
     return `${diffD} days ago`;
   };
@@ -154,9 +156,16 @@ export function TicketsTableView({
 
                 {/* Last Reply */}
                 <td className="py-3 px-4 whitespace-nowrap">
-                  <span className={`text-xs ${t.last_reply ? 'text-slate-600 dark:text-slate-300 font-medium' : 'text-slate-400 italic'}`}>
-                    {formatLastReply(t)}
-                  </span>
+                  <div className="flex flex-col">
+                    <span className={`text-xs ${t.last_reply ? 'text-slate-700 dark:text-slate-200 font-medium' : 'text-slate-400 italic'}`}>
+                      {formatLastReply(t)}
+                    </span>
+                    {t.last_reply?.author_name && (
+                      <span className="text-[10px] text-slate-400 truncate max-w-[130px]">
+                        by {t.last_reply.author_name}
+                      </span>
+                    )}
+                  </div>
                 </td>
 
                 {/* Reported By */}

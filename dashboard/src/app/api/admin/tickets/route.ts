@@ -100,6 +100,14 @@ export async function GET(request: NextRequest) {
       const creator = t.creator;
       const assignee = t.assignee;
       const comments = t.comments || [];
+      const sortedComments = [...comments].sort(
+        (a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+      );
+      const latestComment = sortedComments[0] || null;
+      const effectiveUpdatedAt =
+        latestComment && new Date(latestComment.created_at).getTime() > new Date(t.updated_at || t.created_at).getTime()
+          ? latestComment.created_at
+          : t.updated_at || t.created_at;
 
       return {
         id: t.id,
@@ -119,9 +127,17 @@ export async function GET(request: NextRequest) {
         priority: t.priority || 'MEDIUM',
         status: t.status || 'OPEN',
         comments_count: comments.length,
+        last_reply: latestComment
+          ? {
+              content: latestComment.content,
+              created_at: latestComment.created_at,
+              author_name: latestComment.author?.full_name || latestComment.author?.email || 'User',
+              is_internal: Boolean(latestComment.is_internal),
+            }
+          : null,
         odoo_ticket_ref: t.odoo_ticket_ref || null,
         created_at: t.created_at,
-        updated_at: t.updated_at || t.created_at,
+        updated_at: effectiveUpdatedAt,
       };
     });
 

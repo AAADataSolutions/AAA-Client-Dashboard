@@ -142,7 +142,7 @@ export default function TicketsTable({
               <th className="py-3.5 px-4 text-black dark:text-white font-bold whitespace-nowrap">ASSIGNEE</th>
               <th className="py-3.5 px-4 text-black dark:text-white font-bold whitespace-nowrap">PRIORITY</th>
               <th className="py-3.5 px-4 text-black dark:text-white font-bold whitespace-nowrap">STATUS</th>
-              <th className="py-3.5 px-4 text-black dark:text-white font-bold whitespace-nowrap">UPDATED AT</th>
+              <th className="py-3.5 px-4 text-black dark:text-white font-bold whitespace-nowrap">LAST REPLY</th>
               <th className="py-3.5 px-4 text-black dark:text-white font-bold text-right whitespace-nowrap">ACTIONS</th>
             </tr>
           </thead>
@@ -214,11 +214,20 @@ export default function TicketsTable({
                     {getStatusBadge(t.status)}
                   </td>
 
-                  {/* 8. Updated At */}
+                  {/* 8. Last Reply */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="text-slate-500 dark:text-slate-400 text-[11px]">
-                      {new Date(t.updated_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                    </span>
+                    {(t as any).last_reply ? (
+                      <div className="flex flex-col">
+                        <span className="text-slate-700 dark:text-slate-200 font-medium text-[11px]">
+                          {new Date((t as any).last_reply.created_at).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                        <span className="text-[10px] text-slate-400 truncate max-w-[130px]">
+                          by {(t as any).last_reply.author_name}
+                        </span>
+                      </div>
+                    ) : (
+                      <span className="text-slate-400 italic text-[11px]">No reply yet</span>
+                    )}
                   </td>
 
                   {/* 9. Actions */}

@@ -96,26 +96,14 @@ async function executeMonthlyPartnerInvoices(
 
     result.totalPartners = partners.length;
 
-    // 2. Fetch all properties, org assignments, and active services (matching Finances calculator)
-    const [propsRes, orgPropsRes, servicesRes] = await Promise.all([
+    // 2. Fetch all properties and org assignments
+    const [propsRes, orgPropsRes] = await Promise.all([
       supabase
         .from('properties')
         .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, status, onboarding_date, created_at'),
       supabase
         .from('organization_properties')
         .select('property_id'),
-      supabase
-        .from('services')
-        .select(`
-          id,
-          status,
-          price,
-          monthly_price,
-          created_at,
-          property_links:organization_property_services(
-            org_property:organization_properties(property_id)
-          )
-        `),
     ]);
 
     if (propsRes.error) {
@@ -127,24 +115,6 @@ async function executeMonthlyPartnerInvoices(
     const assignedPropIdSet = new Set(
       (orgPropsRes.data || []).map((op: any) => op.property_id).filter(Boolean)
     );
-
-    const servicesByPropId = new Map<string, any[]>();
-    (servicesRes.data || []).forEach((s: any) => {
-      if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
-      const links = Array.isArray(s.property_links)
-        ? s.property_links
-        : s.property_links
-        ? [s.property_links]
-        : [];
-      links.forEach((l: any) => {
-        const pId = l?.org_property?.property_id;
-        if (pId) {
-          const list = servicesByPropId.get(pId) || [];
-          list.push(s);
-          servicesByPropId.set(pId, list);
-        }
-      });
-    });
 
     // 3. Fetch existing invoices for this billing period to prevent duplicate generation
     const { data: existingInvoices, error: invErr } = await supabase
@@ -221,12 +191,8 @@ async function executeMonthlyPartnerInvoices(
               ? Number(p.partner_commission_override)
               : defaultRate;
 
-          const basePrice = Number(p.monthly_price || 0);
-          const propServices = (servicesByPropId.get(p.id) || []).reduce((sum: number, s: any) => {
-            const sMonth = s.created_at ? String(s.created_at).substring(0, 7) : '9999-99';
-            return sMonth <= periodStartMonth ? sum + Number(s.price || s.monthly_price || 0) : sum;
-          }, 0);
-          const price = Math.round((basePrice + propServices) * 100) / 100;
+          // properties.monthly_price already includes base_price + active services + Ray Baum
+          const price = Math.round(Number(p.monthly_price || 0) * 100) / 100;
           const commission = Math.round(price * (rate / 100) * 100) / 100;
 
           grossRevenue += price;
@@ -238,8 +204,6 @@ async function executeMonthlyPartnerInvoices(
             property_name: p.name,
             address: [p.address, p.city, p.state].filter(Boolean).join(', '),
             monthly_price: price,
-            base_monthly_price: basePrice,
-            services_monthly_price: Math.round(propServices * 100) / 100,
             commission_rate: rate,
             commission_amount: commission,
           };
