@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { syncTicketUpdateToOdoo } from '@/lib/odoo/ticket-sync';
 
 // Generate a deterministic 8-digit ticket number from UUID
 function generateTicketNumber(uuid: string): string {
@@ -247,6 +249,13 @@ export async function POST(
       .update(updateData)
       .eq('id', id);
 
+    await syncTicketUpdateToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: id,
+      status: updateData.status,
+      logNote: `[Client Reply] ${content.trim()}`,
+    });
+
     return NextResponse.json({
       success: true,
       data: newComment,
@@ -305,6 +314,12 @@ export async function PATCH(
     if (updateErr || !updatedTicket) {
       throw updateErr || new Error('Failed to update ticket');
     }
+
+    await syncTicketUpdateToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: id,
+      status,
+    });
 
     return NextResponse.json({
       success: true,

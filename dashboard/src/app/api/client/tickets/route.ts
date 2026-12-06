@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendTicketEmail } from '@/lib/email/mailer';
+import { syncNewTicketToOdoo } from '@/lib/odoo/ticket-sync';
 
 // Generate a deterministic 8-digit ticket number from UUID
 function generateTicketNumber(uuid: string): string {
@@ -435,9 +436,20 @@ export async function POST(request: NextRequest) {
         userId: user.id,
       });
 
+      const odooSync = await syncNewTicketToOdoo({
+        db: createAdminClient() || supabase,
+        ticketId: newTicket.id,
+        propertyId: property_id,
+        organizationPropertyId: organization_property_id,
+        title: newTicket.subject,
+        description: newTicket.description,
+        priority: newTicket.priority,
+        category,
+      });
+
       return NextResponse.json({
         success: true,
-        data: newTicket,
+        data: { ...newTicket, odoo_ticket_ref: odooSync.ticketRef || null },
         message: 'Support ticket raised successfully.',
       });
     }
@@ -537,9 +549,20 @@ export async function POST(request: NextRequest) {
       userId: user.id,
     });
 
+    const odooSync = await syncNewTicketToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: newTicket.id,
+      propertyId: property_id,
+      organizationPropertyId: organization_property_id,
+      title: newTicket.subject,
+      description: newTicket.description,
+      priority: newTicket.priority,
+      category,
+    });
+
     return NextResponse.json({
       success: true,
-      data: newTicket,
+      data: { ...newTicket, odoo_ticket_ref: odooSync.ticketRef || null },
       message: 'Support ticket raised successfully.',
     });
   } catch (err: any) {

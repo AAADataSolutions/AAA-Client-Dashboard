@@ -1,7 +1,7 @@
 'use client';
 
-import React from 'react';
-import { User, Mail, Phone, Tag, Hotel, Paperclip, FileImage, Maximize2 } from 'lucide-react';
+import React, { useState } from 'react';
+import { User, Mail, Phone, Tag, Hotel, Paperclip, FileImage, Maximize2, RefreshCw } from 'lucide-react';
 import { TicketPriority, TicketDetailData, getPriorityBadge } from './types';
 
 interface TicketDetailsTabProps {
@@ -20,9 +20,62 @@ export default function TicketDetailsTab({
   onZoomImage,
 }: TicketDetailsTabProps) {
   const attachmentsCount = data.attachments?.length || 0;
+  const [syncingOdoo, setSyncingOdoo] = useState(false);
+  const [odooMsg, setOdooMsg] = useState<string | null>(null);
+
+  const handleSyncOdoo = async () => {
+    try {
+      setSyncingOdoo(true);
+      setOdooMsg(null);
+      const res = await fetch(`/api/admin/tickets/${activeTicketId}/odoo-sync`, { method: 'POST' });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setOdooMsg(json.error || 'Sync failed');
+      } else {
+        setOdooMsg(
+          json.action === 'CREATED_IN_ODOO'
+            ? `Created in Odoo (#${json.ticketRef})`
+            : `Synced with Odoo (#${json.ticketRef}) — Stage: ${json.odooStage || json.mappedStatus}`
+        );
+      }
+    } catch (e: any) {
+      setOdooMsg(e.message || 'Sync error');
+    } finally {
+      setSyncingOdoo(false);
+    }
+  };
 
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+      {/* Odoo Helpdesk Sync Card */}
+      <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/40 flex items-center justify-between gap-3">
+        <div>
+          <span className="text-[10.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
+            Odoo Helpdesk Sync
+          </span>
+          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block mt-0.5">
+            {data.odoo_ticket_ref
+              ? `Linked to Odoo Ticket #${data.odoo_ticket_ref}`
+              : data.odoo_sync_error
+              ? `Not synced: ${data.odoo_sync_error}`
+              : 'Not yet linked to Odoo'}
+          </span>
+          {odooMsg && (
+            <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 block mt-0.5">
+              {odooMsg}
+            </span>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={handleSyncOdoo}
+          disabled={syncingOdoo}
+          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50 shrink-0"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 ${syncingOdoo ? 'animate-spin' : ''}`} />
+          <span>{data.odoo_ticket_ref ? 'Sync Status' : 'Push to Odoo'}</span>
+        </button>
+      </div>
       {/* Customer & Organization Info Card */}
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#111217] border border-slate-200/80 dark:border-[#222430] space-y-3">
         <h4 className="font-bold text-slate-900 dark:text-white uppercase tracking-wider text-[11px] flex items-center gap-1.5">

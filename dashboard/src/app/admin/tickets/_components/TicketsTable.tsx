@@ -160,9 +160,14 @@ export default function TicketsTable({
                 >
                   {/* 1. Ticket ID */}
                   <td className="py-3.5 px-4 whitespace-nowrap">
-                    <span className="font-mono font-bold text-black dark:text-white text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1c24] border border-slate-200 dark:border-[#222430]">
+                    <span className="font-mono font-bold text-black dark:text-white text-xs px-2 py-0.5 rounded bg-slate-100 dark:bg-[#1a1c24] border border-slate-200 dark:border-[#222430] inline-block">
                       {displayId}
                     </span>
+                    {(t as any).odoo_ticket_ref && (
+                      <span className="block mt-1 font-mono text-[10px] font-bold text-indigo-600 dark:text-indigo-400">
+                        Odoo #{(t as any).odoo_ticket_ref}
+                      </span>
+                    )}
                   </td>
 
                   {/* 2. Ticket Subject */}

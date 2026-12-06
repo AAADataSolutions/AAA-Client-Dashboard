@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { logAuditEvent } from '@/lib/audit/logger';
 import { sendTicketEmail } from '@/lib/email/mailer';
+import { createAdminClient } from '@/lib/supabase/admin';
+import { syncNewTicketToOdoo } from '@/lib/odoo/ticket-sync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -64,6 +66,7 @@ export async function GET(request: NextRequest) {
         priority: t.priority || 'MEDIUM',
         status: t.status || 'OPEN',
         comments_count: 0,
+        odoo_ticket_ref: t.odoo_ticket_ref || null,
         created_at: t.created_at,
         updated_at: t.updated_at || t.created_at,
       }));
@@ -116,6 +119,7 @@ export async function GET(request: NextRequest) {
         priority: t.priority || 'MEDIUM',
         status: t.status || 'OPEN',
         comments_count: comments.length,
+        odoo_ticket_ref: t.odoo_ticket_ref || null,
         created_at: t.created_at,
         updated_at: t.updated_at || t.created_at,
       };
@@ -392,7 +396,20 @@ export async function POST(request: NextRequest) {
       },
     });
 
-    return NextResponse.json({ success: true, data: newTicket });
+    const odooSync = await syncNewTicketToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: newTicket.id,
+      propertyId: property_id,
+      organizationPropertyId: targetOrgPropId,
+      title: newTicket.subject,
+      description: newTicket.description,
+      priority: newTicket.priority,
+    });
+
+    return NextResponse.json({
+      success: true,
+      data: { ...newTicket, odoo_ticket_ref: odooSync.ticketRef || null },
+    });
   } catch (err: any) {
     return NextResponse.json({ success: false, error: err.message || 'Internal server error' }, { status: 500 });
   }

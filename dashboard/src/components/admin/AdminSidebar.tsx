@@ -111,18 +111,14 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onToggle, on
     return true;
   });
 
-  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({
-    Services: true,
-    'Data Circuit': true,
-    Finances: true,
-  });
+  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({});
   const [showLogoutModal, setShowLogoutModal] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const toggleGroup = (groupLabel: string) => {
     setExpandedGroups((prev) => ({
       ...prev,
-      [groupLabel]: prev[groupLabel] === undefined ? false : !prev[groupLabel],
+      [groupLabel]: !prev[groupLabel],
     }));
   };
 
@@ -188,7 +184,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({ isOpen, onToggle, on
                 const isGroupActive = item.children.some(
                   (c) => pathname === c.href || pathname.startsWith(c.href)
                 );
-                const isExpanded = expandedGroups[item.label] ?? true;
+                const isExpanded = Boolean(expandedGroups[item.label]);
 
                 return (
                   <div key={item.label} className="space-y-1">

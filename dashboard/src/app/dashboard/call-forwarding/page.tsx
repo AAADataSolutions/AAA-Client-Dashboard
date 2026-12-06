@@ -14,6 +14,7 @@ import { ClientDidItem, ForwardingTarget, SavedContact } from './_components/typ
 import { CallForwardingModal } from './_components/CallForwardingModal';
 import { CallForwardingTableView } from './_components/CallForwardingTableView';
 import { BlacklistManagerPanel } from '@/components/pbx/BlacklistManagerPanel';
+import { ActiveDestinationsDrawer } from '@/components/pbx/ActiveDestinationsDrawer';
 
 export default function ClientCallForwardingPage() {
   const toast = useToast();
@@ -37,6 +38,7 @@ export default function ClientCallForwardingPage() {
   const [newContactName, setNewContactName] = useState('');
   const [newContactNumber, setNewContactNumber] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [drawerItem, setDrawerItem] = useState<ClientDidItem | null>(null);
 
   const fetchForwardingData = useCallback(async () => {
     try {
@@ -321,6 +323,7 @@ export default function ClientCallForwardingPage() {
         submitting={submitting}
         onDisableForwarding={handleDisableForwarding}
         onOpenModal={handleOpenModal}
+        onViewNumbers={(item) => setDrawerItem(item)}
       />
         </>
       )}
@@ -341,6 +344,55 @@ export default function ClientCallForwardingPage() {
         onDisableForwarding={() => handleDisableForwarding()}
         onEnableForwarding={handleEnableForwarding}
         submitting={submitting}
+      />
+
+      <ActiveDestinationsDrawer
+        isOpen={Boolean(drawerItem)}
+        onClose={() => setDrawerItem(null)}
+        phoneNumber={drawerItem?.phone_number || ''}
+        propertyName={drawerItem?.property_name || ''}
+        initialTargets={drawerItem?.active_forwarding_numbers || []}
+        saving={submitting}
+        onSaveTargets={async (targets) => {
+          if (!drawerItem) return;
+          try {
+            setSubmitting(true);
+            const res = await fetch('/api/client/call-forwarding', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(
+                targets.length === 0
+                  ? {
+                      action: 'forward_off',
+                      service_id: drawerItem.id,
+                      property_id: drawerItem.property_id,
+                      did: drawerItem.normalized_did || drawerItem.phone_number,
+                      server_id: drawerItem.pbx_server_id,
+                    }
+                  : {
+                      action: 'forward_on',
+                      service_id: drawerItem.id,
+                      property_id: drawerItem.property_id,
+                      property_name: drawerItem.property_name,
+                      did: drawerItem.normalized_did || drawerItem.phone_number,
+                      server_id: drawerItem.pbx_server_id,
+                      forwarding_numbers: targets,
+                    }
+              ),
+            });
+            const json = await res.json();
+            if (!res.ok || !json.success) {
+              throw new Error(json.error || 'Failed to update forwarding numbers');
+            }
+            toast.success(json.message || 'Forwarding destinations updated.');
+            setDrawerItem(null);
+            fetchForwardingData();
+          } catch (err: any) {
+            toast.error(err.message);
+          } finally {
+            setSubmitting(false);
+          }
+        }}
       />
     </div>
   );

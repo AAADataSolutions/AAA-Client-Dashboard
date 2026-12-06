@@ -12,6 +12,7 @@ interface CallForwardingTableViewProps {
   submitting: boolean;
   onDisableForwarding: (item: ClientDidItem) => void;
   onOpenModal: (item: ClientDidItem) => void;
+  onViewNumbers: (item: ClientDidItem) => void;
 }
 
 export function CallForwardingTableView({
@@ -20,6 +21,7 @@ export function CallForwardingTableView({
   submitting,
   onDisableForwarding,
   onOpenModal,
+  onViewNumbers,
 }: CallForwardingTableViewProps) {
   return (
     <div className="rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430] overflow-hidden shadow-xs">
@@ -74,12 +76,11 @@ export function CallForwardingTableView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-                        <Hotel className="w-3.5 h-3.5 text-blue-500" />
-                        <span>{item.property_name}</span>
-                      </div>
+                      <span className="font-semibold text-slate-900 dark:text-white block">
+                        {item.property_name}
+                      </span>
                       {item.property_location && (
-                        <span className="text-[11px] text-slate-400 block">{item.property_location}</span>
+                        <span className="text-[11px] text-slate-400 block mt-0.5">{item.property_location}</span>
                       )}
                     </td>
 
@@ -98,17 +99,19 @@ export function CallForwardingTableView({
                     </td>
 
                     <td className="py-3.5 px-4">
-                      {isOn && item.active_forwarding_numbers.length > 0 ? (
-                        <div className="flex flex-wrap gap-1.5">
-                          {item.active_forwarding_numbers.map((t, idx) => (
-                            <span
-                              key={idx}
-                              className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-[11px] font-medium text-emerald-800 dark:text-emerald-200"
-                            >
-                              {t.name}: <strong className="font-mono">{t.number}</strong>
-                            </span>
-                          ))}
-                        </div>
+                      {isOn && item.active_forwarding_numbers.length > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => onViewNumbers(item)}
+                          className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold cursor-pointer transition"
+                        >
+                          View Numbers ({item.active_forwarding_numbers.length})
+                        </button>
+                      ) : isOn && item.active_forwarding_numbers.length === 1 ? (
+                        <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/50 text-[11px] font-medium text-emerald-800 dark:text-emerald-200 inline-block">
+                          {item.active_forwarding_numbers[0].name}:{' '}
+                          <strong className="font-mono">{item.active_forwarding_numbers[0].number}</strong>
+                        </span>
                       ) : (
                         <span className="text-slate-400 text-[11px]">Hotel Front Desk / Default PBX</span>
                       )}
@@ -116,15 +119,6 @@ export function CallForwardingTableView({
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="inline-flex items-center gap-2">
-                        {isOn && (
-                          <button
-                            onClick={() => onDisableForwarding(item)}
-                            disabled={submitting}
-                            className="px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 font-semibold text-[11px] cursor-pointer transition"
-                          >
-                            Turn OFF
-                          </button>
-                        )}
                         <button
                           onClick={() => onOpenModal(item)}
                           className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold text-[11px] cursor-pointer transition"

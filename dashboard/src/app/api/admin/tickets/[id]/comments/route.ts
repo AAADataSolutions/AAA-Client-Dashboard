@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAuditEvent } from '@/lib/audit/logger';
+import { syncTicketUpdateToOdoo } from '@/lib/odoo/ticket-sync';
 
 export async function POST(
   request: NextRequest,
@@ -77,6 +78,13 @@ export async function POST(
       .from('tickets')
       .update(updateData)
       .eq('id', id);
+
+    await syncTicketUpdateToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: id,
+      status: updateData.status,
+      logNote: isInternal ? `[Internal Note] ${content.trim()}` : `[Support Reply] ${content.trim()}`,
+    });
 
     // If public reply, notify the ticket creator
     if (!isInternal && ticket.created_by && ticket.created_by !== user.id) {

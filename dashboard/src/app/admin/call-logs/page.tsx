@@ -57,7 +57,7 @@ function formatDuration(sec: number): string {
 }
 
 export default function AdminCdrLogsPage() {
-  const [actionTab, setActionTab] = useState<'incoming_calls' | 'outgoing_calls' | 'e911_calls'>('incoming_calls');
+  const [actionTab, setActionTab] = useState<'incoming_calls' | 'outgoing_calls' | 'e911_calls' | null>(null);
   const [calls, setCalls] = useState<CdrCall[]>([]);
   const [didOptions, setDidOptions] = useState<DidOption[]>([]);
   const [properties, setProperties] = useState<{ id: string; name: string }[]>([]);
@@ -71,15 +71,13 @@ export default function AdminCdrLogsPage() {
   const [propertyFilter, setPropertyFilter] = useState('ALL');
   const [didFilter, setDidFilter] = useState('');
   const [serverFilter, setServerFilter] = useState('ALL');
-  const [fromDate, setFromDate] = useState(() => {
-    const d = new Date(Date.now() - 7 * 24 * 3600 * 1000);
-    return d.toISOString().slice(0, 10);
-  });
+  const [fromDate, setFromDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [searchQuery, setSearchQuery] = useState('');
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
 
   const fetchCdrLogs = useCallback(async () => {
+    if (!actionTab) return;
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -167,10 +165,10 @@ export default function AdminCdrLogsPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
+          {/* <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400 uppercase tracking-wider mb-1">
             <FileClock className="w-3.5 h-3.5" />
             <span>FreePBX Call Detail Records (CDR)</span>
-          </div>
+          </div> */}
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white tracking-tight">
             Call Logs &amp; Emergency 911 CDR Explorer
           </h1>
@@ -209,11 +207,12 @@ export default function AdminCdrLogsPage() {
             className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
-            <span>PDF / Print</span>
+            <span>Print</span>
           </button>
           <button
             onClick={fetchCdrLogs}
-            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer transition"
+            disabled={!actionTab}
+            className="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-2 cursor-pointer transition disabled:opacity-50"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
             <span>Query PBX CDR</span>
@@ -260,6 +259,50 @@ export default function AdminCdrLogsPage() {
         </button>
       </div>
 
+      {!actionTab ? (
+        <div className="rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430] p-12 text-center space-y-5 shadow-xs">
+          <img
+            src="/logs.png"
+            alt="Call Logs Directory"
+            className="w-56 h-auto mx-auto object-contain"
+          />
+          <div className="space-y-1.5 max-w-md mx-auto">
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              Your Call Logs Directory
+            </h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+              View Incoming, Outgoing, and Emergency E911 call records at one place. Select a call type above to load today&apos;s logs, or adjust the date range afterwards.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            <button
+              type="button"
+              onClick={() => setActionTab('incoming_calls')}
+              className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-xs"
+            >
+              <PhoneIncoming className="w-4 h-4" />
+              <span>View Incoming Calls</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionTab('outgoing_calls')}
+              className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-xs"
+            >
+              <PhoneOutgoing className="w-4 h-4" />
+              <span>View Outgoing Calls</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActionTab('e911_calls')}
+              className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-2 cursor-pointer transition shadow-xs"
+            >
+              <ShieldAlert className="w-4 h-4" />
+              <span>View E911 Calls</span>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <>
       {/* KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="p-4 rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430]">
@@ -362,7 +405,7 @@ export default function AdminCdrLogsPage() {
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-blue-500" />
-                    Querying CDR logs from FreePBX cluster...
+                    Querying
                   </td>
                 </tr>
               ) : filteredCalls.length === 0 ? (
@@ -432,6 +475,8 @@ export default function AdminCdrLogsPage() {
           </table>
         </div>
       </div>
+        </>
+      )}
     </div>
   );
 }

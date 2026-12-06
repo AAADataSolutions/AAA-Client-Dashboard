@@ -80,17 +80,14 @@ export const ClientSidebar: React.FC<ClientSidebarProps> = ({ isOpen, onClose })
   const orgName = orgMembership?.organization?.name || 'My Organization';
   const isClientAdmin = effectiveRole === 'ADMIN';
 
-  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({
-    Services: true,
-    'Data Circuit': true,
-  });
+  const [expandedGroups, setExpandedGroups] = React.useState<Record<string, boolean>>({});
   const [showLogoutModal, setShowLogoutModal] = React.useState(false);
   const [isLoggingOut, setIsLoggingOut] = React.useState(false);
 
   const toggleGroup = (label: string) => {
     setExpandedGroups((prev) => ({
       ...prev,
-      [label]: prev[label] === undefined ? false : !prev[label],
+      [label]: !prev[label],
     }));
   };
 

@@ -62,6 +62,9 @@ export interface TicketDetailData {
   assigned_to_name?: string;
   created_at: string;
   updated_at: string;
+  odoo_ticket_ref?: string | null;
+  odoo_sync_status?: string | null;
+  odoo_sync_error?: string | null;
   related_items?: Record<string, string>;
   comments?: TicketComment[];
   attachments?: TicketAttachment[];
