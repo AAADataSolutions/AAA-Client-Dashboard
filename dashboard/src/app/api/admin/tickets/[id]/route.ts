@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { logAuditEvent } from '@/lib/audit/logger';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { syncTicketUpdateToOdoo } from '@/lib/odoo/ticket-sync';
+import { syncTicketUpdateToOdoo, pullOdooTicketStatus } from '@/lib/odoo/ticket-sync';
+import { isOdooConfigured } from '@/lib/odoo/client';
 
 // Generate a deterministic 8-digit ticket number from UUID
 function generateTicketNumber(uuid: string): string {
@@ -63,6 +64,24 @@ export async function GET(
         { success: false, error: error?.message || 'Ticket not found' },
         { status: 404 }
       );
+    }
+
+    // Auto-pull latest Odoo stage if linked and not synced in the last 30s
+    if (ticket.odoo_ticket_ref && isOdooConfigured()) {
+      const lastSyncedMs = ticket.odoo_last_synced_at ? new Date(ticket.odoo_last_synced_at).getTime() : 0;
+      if (!lastSyncedMs || Date.now() - lastSyncedMs > 30_000) {
+        try {
+          const pullRes = await pullOdooTicketStatus({
+            db: createAdminClient() || supabase,
+            ticketId: ticket.id,
+          });
+          if (pullRes.success && pullRes.mappedStatus && pullRes.mappedStatus !== ticket.status) {
+            ticket.status = pullRes.mappedStatus;
+          }
+        } catch {
+          // Non-blocking auto-pull
+        }
+      }
     }
 
     // Sort comments chronologically

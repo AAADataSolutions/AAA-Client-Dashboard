@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { User, Mail, Phone, Tag, Hotel, Paperclip, FileImage, Maximize2, RefreshCw } from 'lucide-react';
+import { User, Mail, Phone, Tag, Hotel, Paperclip, FileImage, Maximize2, RefreshCw, Search, Link2 } from 'lucide-react';
 import { TicketPriority, TicketDetailData, getPriorityBadge } from './types';
 
 interface TicketDetailsTabProps {
@@ -22,16 +22,26 @@ export default function TicketDetailsTab({
   const attachmentsCount = data.attachments?.length || 0;
   const [syncingOdoo, setSyncingOdoo] = useState(false);
   const [odooMsg, setOdooMsg] = useState<string | null>(null);
+  const [showCustomerSearch, setShowCustomerSearch] = useState(false);
+  const [customerQuery, setCustomerQuery] = useState('');
+  const [searchingCustomers, setSearchingCustomers] = useState(false);
+  const [customerResults, setCustomerResults] = useState<Array<{ id: number; name: string; phone: string; email: string }>>([]);
 
-  const handleSyncOdoo = async () => {
+  const handleSyncOdoo = async (manualCustomerId?: number) => {
     try {
       setSyncingOdoo(true);
       setOdooMsg(null);
-      const res = await fetch(`/api/admin/tickets/${activeTicketId}/odoo-sync`, { method: 'POST' });
+      const res = await fetch(`/api/admin/tickets/${activeTicketId}/odoo-sync`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(manualCustomerId ? { odoo_customer_id: manualCustomerId } : {}),
+      });
       const json = await res.json();
       if (!res.ok || !json.success) {
         setOdooMsg(json.error || 'Sync failed');
       } else {
+        setShowCustomerSearch(false);
+        setCustomerResults([]);
         setOdooMsg(
           json.action === 'CREATED_IN_ODOO'
             ? `Created in Odoo (#${json.ticketRef})`
@@ -45,36 +55,131 @@ export default function TicketDetailsTab({
     }
   };
 
+  const handleSearchOdooCustomers = async () => {
+    const q = customerQuery.trim();
+    if (!q) return;
+    try {
+      setSearchingCustomers(true);
+      setOdooMsg(null);
+      const res = await fetch(`/api/admin/odoo/customers?q=${encodeURIComponent(q)}`);
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setOdooMsg(json.error || 'Customer search failed');
+        setCustomerResults([]);
+      } else {
+        setCustomerResults(json.customers || []);
+        if (!json.customers || json.customers.length === 0) {
+          setOdooMsg(`No Odoo customers found for "${q}"`);
+        }
+      }
+    } catch (e: any) {
+      setOdooMsg(e.message || 'Customer search error');
+    } finally {
+      setSearchingCustomers(false);
+    }
+  };
+
   return (
     <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
       {/* Odoo Helpdesk Sync Card */}
-      <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/40 flex items-center justify-between gap-3">
-        <div>
-          <span className="text-[10.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
-            Odoo Helpdesk Sync
-          </span>
-          <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block mt-0.5">
-            {data.odoo_ticket_ref
-              ? `Linked to Odoo Ticket #${data.odoo_ticket_ref}`
-              : data.odoo_sync_error
-              ? `Not synced: ${data.odoo_sync_error}`
-              : 'Not yet linked to Odoo'}
-          </span>
-          {odooMsg && (
-            <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 block mt-0.5">
-              {odooMsg}
+      <div className="p-3.5 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-200/70 dark:border-indigo-900/40 space-y-2.5">
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <span className="text-[10.5px] font-bold uppercase tracking-wider text-indigo-700 dark:text-indigo-300 block">
+              Odoo Helpdesk Sync
             </span>
-          )}
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 block mt-0.5">
+              {data.odoo_ticket_ref
+                ? `Linked to Odoo Ticket #${data.odoo_ticket_ref}`
+                : data.odoo_sync_error
+                ? `Not synced: ${data.odoo_sync_error}`
+                : 'Not yet linked to Odoo'}
+            </span>
+            {odooMsg && (
+              <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 block mt-0.5">
+                {odooMsg}
+              </span>
+            )}
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!data.odoo_ticket_ref && (
+              <button
+                type="button"
+                onClick={() => {
+                  setShowCustomerSearch((prev) => !prev);
+                  if (!customerQuery && data.property_name) setCustomerQuery(data.property_name);
+                }}
+                className="px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1a1c24] border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold flex items-center gap-1 cursor-pointer hover:bg-indigo-50 dark:hover:bg-indigo-950/40 transition"
+              >
+                <Link2 className="w-3.5 h-3.5" />
+                <span>Link Customer</span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => handleSyncOdoo()}
+              disabled={syncingOdoo}
+              className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50 shrink-0"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${syncingOdoo ? 'animate-spin' : ''}`} />
+              <span>{data.odoo_ticket_ref ? 'Sync Status' : 'Push to Odoo'}</span>
+            </button>
+          </div>
         </div>
-        <button
-          type="button"
-          onClick={handleSyncOdoo}
-          disabled={syncingOdoo}
-          className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50 shrink-0"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${syncingOdoo ? 'animate-spin' : ''}`} />
-          <span>{data.odoo_ticket_ref ? 'Sync Status' : 'Push to Odoo'}</span>
-        </button>
+
+        {!data.odoo_ticket_ref && showCustomerSearch && (
+          <div className="pt-2 border-t border-indigo-200/60 dark:border-indigo-900/40 space-y-2">
+            <div className="flex items-center gap-1.5">
+              <input
+                type="text"
+                value={customerQuery}
+                onChange={(e) => setCustomerQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleSearchOdooCustomers();
+                  }
+                }}
+                placeholder="Search Odoo customer by name or phone..."
+                className="flex-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-[#1a1c24] border border-indigo-200 dark:border-[#2a2c3a] text-xs text-slate-900 dark:text-white outline-none focus:ring-1 focus:ring-indigo-500"
+              />
+              <button
+                type="button"
+                onClick={handleSearchOdooCustomers}
+                disabled={searchingCustomers}
+                className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer disabled:opacity-50"
+              >
+                <Search className="w-3 h-3" />
+                <span>{searchingCustomers ? 'Searching...' : 'Search'}</span>
+              </button>
+            </div>
+            {customerResults.length > 0 && (
+              <div className="max-h-36 overflow-y-auto space-y-1">
+                {customerResults.map((c) => (
+                  <div
+                    key={c.id}
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg bg-white dark:bg-[#1a1c24] border border-slate-200 dark:border-[#2a2c3a]"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-bold text-slate-900 dark:text-white truncate">{c.name}</p>
+                      <p className="text-[10.5px] text-slate-500 truncate">
+                        ID #{c.id}{c.phone ? ` • ${c.phone}` : ''}{c.email ? ` • ${c.email}` : ''}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={syncingOdoo}
+                      onClick={() => handleSyncOdoo(c.id)}
+                      className="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-[10.5px] font-bold shrink-0 cursor-pointer disabled:opacity-50"
+                    >
+                      Link &amp; Sync
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </div>
       {/* Customer & Organization Info Card */}
       <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#111217] border border-slate-200/80 dark:border-[#222430] space-y-3">

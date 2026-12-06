@@ -160,6 +160,33 @@ export async function syncNewTicketToOdoo(params: {
     const tags = ['OneDashboard'];
     if (params.category) tags.push(params.category);
 
+    // Append signed attachment links (7-day expiry) so Odoo agents can view screenshots
+    let enrichedDescription = params.description || params.title;
+    try {
+      const { data: atts } = await params.db
+        .from('ticket_attachments')
+        .select('file_name, storage_path')
+        .eq('ticket_id', params.ticketId);
+      if (Array.isArray(atts) && atts.length > 0 && params.db?.storage) {
+        const links: string[] = [];
+        for (const a of atts) {
+          const cleanPath = String(a.storage_path || '').replace(/^\/+/, '').replace(/^ticket-attachments\//, '');
+          if (!cleanPath) continue;
+          const { data: signed } = await params.db.storage
+            .from('ticket-attachments')
+            .createSignedUrl(cleanPath, 60 * 60 * 24 * 7);
+          if (signed?.signedUrl) {
+            links.push(`- ${a.file_name || 'Attachment'}: ${signed.signedUrl}`);
+          }
+        }
+        if (links.length > 0) {
+          enrichedDescription += `\n\n[Dashboard Attachments]\n${links.join('\n')}`;
+        }
+      }
+    } catch {
+      // Non-blocking if attachments lookup fails
+    }
+
     const tryCreateWithCandidates = async (candidates: number[]) => {
       let lastErr = 'Odoo ticket creation failed';
       for (const cid of candidates) {
@@ -168,7 +195,7 @@ export async function syncNewTicketToOdoo(params: {
           title: params.title,
           priority: mapDashboardPriorityToOdoo(params.priority),
           tags,
-          description: params.description || params.title,
+          description: enrichedDescription,
         });
         if (res.success) {
           return { success: true as const, data: res.data, usedCustomerId: cid };
