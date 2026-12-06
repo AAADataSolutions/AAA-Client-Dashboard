@@ -57,7 +57,7 @@ export const CreateTicketModal: React.FC<CreateTicketModalProps> = ({
 
     const fetchProperties = async () => {
       try {
-        const propsRes = await fetch('/api/client/properties?limit=100');
+        const propsRes = await fetch('/api/client/properties?limit=2000');
         const propsJson = await propsRes.json();
         if (propsJson.success && propsJson.data) {
           const list = propsJson.data.map((p: any) => ({
