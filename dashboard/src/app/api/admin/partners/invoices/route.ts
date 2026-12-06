@@ -2,7 +2,6 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAuditEvent } from '@/lib/audit/logger';
-import { generateMonthlyPartnerInvoices } from '@/lib/partners/monthly-invoices';
 
 export async function GET(request: NextRequest) {
   try {
@@ -12,15 +11,6 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || 'ALL';
     const partnerId = searchParams.get('partner_id');
     const search = searchParams.get('search')?.trim().toLowerCase() || '';
-
-    // Only auto-generate monthly partner invoices on the 1st day of the month in UTC
-    if (new Date().getUTCDate() === 1) {
-      try {
-        await generateMonthlyPartnerInvoices();
-      } catch (autoGenErr) {
-        console.warn('[Admin Invoices GET] 1st-of-month auto-gen notice:', autoGenErr);
-      }
-    }
 
     let query = supabase
       .from('partner_invoices')

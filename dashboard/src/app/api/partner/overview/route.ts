@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { generateMonthlyPartnerInvoices } from '@/lib/partners/monthly-invoices';
 import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 
 export async function GET(request: NextRequest) {
@@ -82,15 +81,6 @@ export async function GET(request: NextRequest) {
           recentInvoices: [],
         },
       });
-    }
-
-    // Only auto-generate monthly partner invoices on the 1st day of the month in UTC
-    if (new Date().getUTCDate() === 1) {
-      try {
-        await generateMonthlyPartnerInvoices();
-      } catch (genErr) {
-        console.warn('[Partner Overview] 1st-of-month invoice generation notice:', genErr);
-      }
     }
 
     // Fetch STRICTLY properties assigned to THIS partner

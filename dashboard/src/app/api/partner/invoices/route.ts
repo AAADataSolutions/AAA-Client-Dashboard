@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAuditEvent } from '@/lib/audit/logger';
 import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
-import { generateMonthlyPartnerInvoices } from '@/lib/partners/monthly-invoices';
 
 export async function GET(request: NextRequest) {
   try {
@@ -58,15 +57,6 @@ export async function GET(request: NextRequest) {
 
     if (!partner) {
       return NextResponse.json({ success: true, data: [] });
-    }
-
-    // Only auto-generate monthly partner invoices on the 1st day of the month in UTC
-    if (new Date().getUTCDate() === 1) {
-      try {
-        await generateMonthlyPartnerInvoices();
-      } catch (genErr) {
-        console.warn('[Partner Invoices] 1st-of-month invoice generation notice:', genErr);
-      }
     }
 
     // Fetch STRICTLY this partner's invoices

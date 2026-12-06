@@ -181,8 +181,7 @@ export async function POST(request: NextRequest) {
       const normPropName = propertyName.toLowerCase();
       const matchedProp = propsMap.get(normPropName);
       if (batchPropNames.has(normPropName)) {
-        errors.push({ row: rowNum, propertyName, reason: 'Duplicate property name within CSV' });
-        continue;
+        // Already processed in this CSV batch; let subsequent duplicate row update it
       }
       batchPropNames.add(normPropName);
       const existingCircuit = matchedProp ? existingCircuitsByPropId.get(matchedProp.id) : null;
@@ -292,7 +291,10 @@ export async function POST(request: NextRequest) {
               .eq('id', existingCircuit.id)
               .select('*')
               .single();
-            if (updCircuit) targetCircuit = updCircuit;
+            if (updCircuit) {
+              targetCircuit = updCircuit;
+              existingCircuitsByPropId.set(propRecord.id, updCircuit);
+            }
           }
         } else {
           const { data: newCircuit, error: circuitErr } = await dbClient
@@ -316,6 +318,7 @@ export async function POST(request: NextRequest) {
             throw new Error(circuitErr?.message || 'Failed to insert data circuit');
           }
           targetCircuit = newCircuit;
+          existingCircuitsByPropId.set(propRecord.id, newCircuit);
         }
 
         // 4. Insert selected quote if newly created and pricing/wholesaler provided

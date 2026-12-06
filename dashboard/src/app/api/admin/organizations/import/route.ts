@@ -86,34 +86,41 @@ export async function POST(request: NextRequest) {
         // Check if an organization with this exact name already exists
         const { data: existingOrg } = await db
           .from('organizations')
-          .select('id, name')
+          .select('id, name, type, status, email, phone, address, city, state, zip_code')
           .ilike('name', name)
           .maybeSingle();
 
         let orgId: string;
 
         if (existingOrg) {
-          // Update existing
-          const updatePayload: Record<string, any> = {
-            type,
-            status,
-            updated_at: new Date().toISOString(),
+          // Fill empty columns only; never overwrite already-filled columns
+          const isBlank = (v: any, placeholders: string[] = []) => {
+            if (v === null || v === undefined) return true;
+            const s = String(v).trim();
+            return s === '' || placeholders.includes(s);
           };
-          if (email) updatePayload.email = email;
-          if (phone) updatePayload.phone = phone;
-          if (streetAddress) updatePayload.address = streetAddress;
-          if (city) updatePayload.city = city;
-          if (state) updatePayload.state = state;
-          if (zipCode) updatePayload.zip_code = zipCode;
 
-          const { error: updErr } = await db
-            .from('organizations')
-            .update(updatePayload)
-            .eq('id', existingOrg.id);
+          const updatePayload: Record<string, any> = {};
+          if (isBlank(existingOrg.type) && type) updatePayload.type = type;
+          if (isBlank(existingOrg.status) && status) updatePayload.status = status;
+          if (isBlank(existingOrg.email) && email) updatePayload.email = email;
+          if (isBlank(existingOrg.phone) && phone) updatePayload.phone = phone;
+          if (isBlank(existingOrg.address) && streetAddress) updatePayload.address = streetAddress;
+          if (isBlank(existingOrg.city, ['City']) && city) updatePayload.city = city;
+          if (isBlank(existingOrg.state) && state) updatePayload.state = state;
+          if (isBlank(existingOrg.zip_code, ['00000']) && zipCode) updatePayload.zip_code = zipCode;
 
-          if (updErr) throw updErr;
+          if (Object.keys(updatePayload).length > 0) {
+            updatePayload.updated_at = new Date().toISOString();
+            const { error: updErr } = await db
+              .from('organizations')
+              .update(updatePayload)
+              .eq('id', existingOrg.id);
+
+            if (updErr) throw updErr;
+            results.updated++;
+          }
           orgId = existingOrg.id;
-          results.updated++;
         } else {
           // Insert new
           const insertPayload: Record<string, any> = {

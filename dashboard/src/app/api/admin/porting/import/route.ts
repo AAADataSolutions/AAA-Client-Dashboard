@@ -293,7 +293,7 @@ export async function POST(request: NextRequest) {
 
           const prUpdate: Record<string, any> = {};
           const formattedAddr = `${fullAddress}${finalCity !== 'Pending' ? `, ${finalCity}, ${finalState} ${finalZip}` : ''}`;
-          if (isBlank(existingPr.property_address, ['Address pending']) && !isBlank(formattedAddr, ['Address pending'])) {
+          if (isBlank(existingPr.property_address, ['Address pending', 'Address Pending']) && !isBlank(formattedAddr, ['Address pending', 'Address Pending'])) {
             prUpdate.property_address = formattedAddr;
           }
           if (isBlank(existingPr.property_phone) && propertyPhone) prUpdate.property_phone = propertyPhone;
@@ -304,7 +304,13 @@ export async function POST(request: NextRequest) {
 
           if (Object.keys(prUpdate).length > 0) {
             prUpdate.updated_at = new Date().toISOString();
-            await db.from('porting_requests').update(prUpdate).eq('id', existingPr.id);
+            const { data: updPr } = await db
+              .from('porting_requests')
+              .update(prUpdate)
+              .eq('id', existingPr.id)
+              .select('*')
+              .single();
+            if (updPr) existingPortingMap.set(propertyName.toLowerCase(), updPr);
           }
 
           if (existingPr.property_id) {

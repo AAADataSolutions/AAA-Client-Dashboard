@@ -142,6 +142,10 @@ export async function POST(
               .select()
               .single();
             if (updErr) throw updErr;
+            existingByPhone.set(phoneNumber.toLowerCase(), updSvc);
+            if (updSvc.custom_service_id) {
+              existingByCustomId.set(String(updSvc.custom_service_id).trim().toLowerCase(), updSvc);
+            }
             importedServices.push(updSvc);
           } else {
             importedServices.push(existingSvc);
@@ -182,6 +186,11 @@ export async function POST(
 
         if (insertErr || !newService) {
           throw new Error(insertErr?.message || 'Failed to create service');
+        }
+
+        existingByPhone.set(phoneNumber.toLowerCase(), newService);
+        if (newService.custom_service_id) {
+          existingByCustomId.set(String(newService.custom_service_id).trim().toLowerCase(), newService);
         }
 
         if (orgProp?.id) {

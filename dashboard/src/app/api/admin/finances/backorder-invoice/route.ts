@@ -3,6 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAuditEvent } from '@/lib/audit/logger';
 import { enqueuePartnerInvoiceEmails } from '@/lib/email/email-queue';
+import { computeCircuitPartnerCommissionsForMonth } from '@/lib/partners/circuit-commission';
 import crypto from 'crypto';
 
 export async function GET(request: NextRequest) {
@@ -44,7 +45,7 @@ export async function POST(request: NextRequest) {
     const supabase = createAdminClient() || (await createClient());
     const body = await request.json();
 
-    const { partner_id, period_month, property_ids, custom_commission_rate, status, notes, send_email } = body;
+    const { partner_id, period_month, property_ids, custom_commission_rate, override_property_rates, status, notes, send_email } = body;
 
     if (!partner_id) {
       return NextResponse.json({ success: false, error: 'Partner ID is required.' }, { status: 400 });
@@ -74,22 +75,78 @@ export async function POST(request: NextRequest) {
     const periodStart = startDate.toISOString().split('T')[0];
     const periodEnd = endDate.toISOString().split('T')[0];
     const monthCode = `${year}${String(month + 1).padStart(2, '0')}`;
+    const periodMonthKey = `${year}-${String(month + 1).padStart(2, '0')}`;
 
-    // 3. Fetch properties (selected properties irrespective of month)
-    let query = supabase.from('properties').select('id, name, address, city, state, monthly_price, partner_commission_override, created_at');
+    // 3. Fetch properties, org assignments, active services, and data circuits for this period
+    let query = supabase
+      .from('properties')
+      .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, status, onboarding_date, created_at');
     if (property_ids && Array.isArray(property_ids) && property_ids.length > 0) {
       query = query.in('id', property_ids);
     } else {
       query = query.eq('partner_id', partner_id);
     }
 
-    const { data: propsData, error: propsErr } = await query;
-    let properties = propsData || [];
+    const [propsRes, orgPropsRes, servicesRes] = await Promise.all([
+      query,
+      supabase.from('organization_properties').select('property_id'),
+      supabase.from('services').select(`
+        id,
+        status,
+        price,
+        monthly_price,
+        created_at,
+        property_links:organization_property_services(
+          org_property:organization_properties(property_id)
+        )
+      `),
+    ]);
+
+    if (propsRes.error) {
+      return NextResponse.json({ success: false, error: propsRes.error.message }, { status: 400 });
+    }
+
+    const assignedPropIdSet = new Set(
+      (orgPropsRes.data || []).map((op: any) => op.property_id).filter(Boolean)
+    );
+
+    const servicesByPropId = new Map<string, any[]>();
+    (servicesRes.data || []).forEach((s: any) => {
+      if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
+      const links = Array.isArray(s.property_links)
+        ? s.property_links
+        : s.property_links
+        ? [s.property_links]
+        : [];
+      links.forEach((l: any) => {
+        const pId = l?.org_property?.property_id;
+        if (pId) {
+          const list = servicesByPropId.get(pId) || [];
+          list.push(s);
+          servicesByPropId.set(pId, list);
+        }
+      });
+    });
+
+    const rawProperties = propsRes.data || [];
+    const hasExplicitSelection = Array.isArray(property_ids) && property_ids.length > 0;
+    const properties = rawProperties.filter((p: any) => {
+      if (p.status === 'ARCHIVED') return false;
+      if (!hasExplicitSelection) {
+        if (!assignedPropIdSet.has(p.id)) return false;
+        if (p.status !== 'ACTIVE' && p.status !== 'COMPLETED' && p.status !== 'ONBOARDED') return false;
+        const propEffectiveDate = p.onboarding_date || p.created_at;
+        const propEffectiveMonth = propEffectiveDate ? String(propEffectiveDate).substring(0, 7) : '9999-99';
+        if (propEffectiveMonth > periodMonthKey) return false;
+      }
+      return true;
+    });
 
     const hasCustomRate =
       custom_commission_rate !== undefined &&
       custom_commission_rate !== null &&
       String(custom_commission_rate).trim() !== '';
+    const forceOverride = Boolean(override_property_rates);
 
     const defaultRate = hasCustomRate
       ? Number(custom_commission_rate)
@@ -97,30 +154,82 @@ export async function POST(request: NextRequest) {
     let grossRevenue = 0;
     let totalCommission = 0;
 
-    const lineItems = properties.map((p: any) => {
-      const rate = hasCustomRate
-        ? Number(custom_commission_rate)
-        : p.partner_commission_override !== null &&
-          p.partner_commission_override !== undefined &&
-          String(p.partner_commission_override).trim() !== ''
-        ? Number(p.partner_commission_override)
-        : defaultRate;
+    const lineItems: any[] = properties.map((p: any) => {
+      const hasPropOverride =
+        p.partner_commission_override !== null &&
+        p.partner_commission_override !== undefined &&
+        String(p.partner_commission_override).trim() !== '';
 
-      const price = Number(p.monthly_price || 0);
-      const commission = price * (rate / 100);
+      const rate =
+        hasPropOverride && !forceOverride
+          ? Number(p.partner_commission_override)
+          : defaultRate;
+
+      const basePrice = Number(p.monthly_price || 0);
+      const propServices = (servicesByPropId.get(p.id) || []).reduce((sum: number, s: any) => {
+        const sMonth = s.created_at ? String(s.created_at).substring(0, 7) : '9999-99';
+        return sMonth <= periodMonthKey ? sum + Number(s.price || s.monthly_price || 0) : sum;
+      }, 0);
+      const price = Math.round((basePrice + propServices) * 100) / 100;
+      const commission = Math.round(price * (rate / 100) * 100) / 100;
 
       grossRevenue += price;
       totalCommission += commission;
 
       return {
+        stream_type: 'VOICE',
         property_id: p.id,
         property_name: p.name,
         address: [p.address, p.city, p.state].filter(Boolean).join(', '),
         monthly_price: price,
+        base_monthly_price: basePrice,
+        services_monthly_price: Math.round(propServices * 100) / 100,
         commission_rate: rate,
         commission_amount: commission,
       };
     });
+
+    // 4. Include Data Circuit commissions for this partner & month (where revenue_received = true)
+    try {
+      const [dcRes, dcRevRes, allPropsForDcRes] = await Promise.all([
+        supabase.from('data_circuits').select('*'),
+        supabase
+          .from('data_circuit_monthly_revenues')
+          .select('*')
+          .eq('month_key', periodMonthKey)
+          .eq('revenue_received', true),
+        supabase.from('properties').select('id, name, partner_id'),
+      ]);
+
+      const propsById = new Map<string, any>(
+        (allPropsForDcRes.data || []).map((p: any) => [p.id, p])
+      );
+      const partnersById = new Map<string, any>([[partner.id, partner]]);
+      const circuitItems = computeCircuitPartnerCommissionsForMonth({
+        monthKey: periodMonthKey,
+        circuits: dcRes.data || [],
+        circuitRevs: dcRevRes.data || [],
+        propsById,
+        partnersById,
+      });
+
+      for (const item of circuitItems) {
+        if (item.partnerId !== partner.id) continue;
+        grossRevenue += item.aaaShare;
+        totalCommission += item.commission;
+        lineItems.push({
+          stream_type: 'DATA_CIRCUIT',
+          property_id: item.propertyId,
+          property_name: `${item.propertyName} — Data Circuit (${item.carrierName}${item.bandwidth ? ` ${item.bandwidth}` : ''})`,
+          address: 'Data Circuit Revenue Share',
+          monthly_price: item.aaaShare,
+          commission_rate: item.rate,
+          commission_amount: item.commission,
+        });
+      }
+    } catch {
+      // Ignore if data_circuits tables do not exist yet
+    }
 
     const rawSlug = (partner.company_name || partner.name || 'PTR')
       .replace(/[^a-zA-Z0-9]/g, '')
@@ -153,6 +262,15 @@ export async function POST(request: NextRequest) {
       .single();
 
     if (insertErr) {
+      if (insertErr.code === '23505' || insertErr.message?.includes('duplicate key')) {
+        return NextResponse.json(
+          {
+            success: false,
+            error: `An invoice already exists for this partner for ${period_month}. Delete or update the existing invoice instead of creating a duplicate.`,
+          },
+          { status: 409 }
+        );
+      }
       return NextResponse.json({ success: false, error: insertErr.message }, { status: 400 });
     }
 

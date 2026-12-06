@@ -343,7 +343,7 @@ export async function POST(request: NextRequest) {
           };
 
           const blankUpdate: Record<string, any> = {};
-          if (isBlank(existingProp.address, ['Address pending']) && !isBlank(loc.address, ['Address pending'])) blankUpdate.address = loc.address;
+          if (isBlank(existingProp.address, ['Address pending', 'Address Pending']) && !isBlank(loc.address, ['Address pending', 'Address Pending'])) blankUpdate.address = loc.address;
           if (isBlank(existingProp.city, ['City']) && !isBlank(loc.city, ['City'])) blankUpdate.city = loc.city;
           if (isBlank(existingProp.state) && !isBlank(loc.state)) blankUpdate.state = loc.state;
           if (isBlank(existingProp.zip_code, ['00000']) && !isBlank(loc.zip_code, ['00000'])) blankUpdate.zip_code = loc.zip_code;
@@ -388,6 +388,7 @@ export async function POST(request: NextRequest) {
             }
             if (!updRes.error && updRes.data) {
               updatedProp = updRes.data;
+              existingPropsMap.set(normPropName, updRes.data);
             }
           }
 
@@ -487,6 +488,7 @@ export async function POST(request: NextRequest) {
         if (insertPropErr || !newProp) {
           throw new Error(insertPropErr?.message || 'Failed to insert property record');
         }
+        existingPropsMap.set(normPropName, newProp);
 
         // Link organization
         let orgId: string | null = null;

@@ -15,13 +15,39 @@ export interface MonthlyInvoiceResult {
   errors: string[];
 }
 
+const inFlightMonthGenerations = new Map<string, Promise<MonthlyInvoiceResult>>();
+
 /**
  * Automatically computes monthly gross value and generates SUBMITTED partner invoices
- * for all active partners based on their assigned active properties and commission rates.
- * Runs seamlessly on the 1st of each month or on-demand without duplicating existing invoices,
- * and automatically queues invoice emails (with attached PDF) one by one for newly generated invoices.
+ * for all active partners based on their assigned active properties (base + active services)
+ * and cash-basis Data Circuit commissions.
+ * Serialized per periodStart and protected by DB unique constraint (partner_id, period_start)
+ * so duplicate invoices and double emails cannot be sent.
  */
 export async function generateMonthlyPartnerInvoices(
+  targetDate?: Date,
+  options?: { sendEmails?: boolean; waitForEmails?: boolean }
+): Promise<MonthlyInvoiceResult> {
+  const date = targetDate || new Date();
+  const year = date.getUTCFullYear();
+  const month = date.getUTCMonth();
+  const startDate = new Date(Date.UTC(year, month, 1));
+  const lockKey = startDate.toISOString().split('T')[0];
+
+  const existingPromise = inFlightMonthGenerations.get(lockKey);
+  if (existingPromise) {
+    return existingPromise;
+  }
+
+  const runPromise = executeMonthlyPartnerInvoices(date, options).finally(() => {
+    inFlightMonthGenerations.delete(lockKey);
+  });
+
+  inFlightMonthGenerations.set(lockKey, runPromise);
+  return runPromise;
+}
+
+async function executeMonthlyPartnerInvoices(
   targetDate?: Date,
   options?: { sendEmails?: boolean; waitForEmails?: boolean }
 ): Promise<MonthlyInvoiceResult> {
@@ -70,17 +96,55 @@ export async function generateMonthlyPartnerInvoices(
 
     result.totalPartners = partners.length;
 
-    // 2. Fetch all properties assigned to partners
-    const { data: properties, error: propsErr } = await supabase
-      .from('properties')
-      .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, status, onboarding_date, created_at');
+    // 2. Fetch all properties, org assignments, and active services (matching Finances calculator)
+    const [propsRes, orgPropsRes, servicesRes] = await Promise.all([
+      supabase
+        .from('properties')
+        .select('id, name, address, city, state, monthly_price, partner_id, partner_commission_override, status, onboarding_date, created_at'),
+      supabase
+        .from('organization_properties')
+        .select('property_id'),
+      supabase
+        .from('services')
+        .select(`
+          id,
+          status,
+          price,
+          monthly_price,
+          created_at,
+          property_links:organization_property_services(
+            org_property:organization_properties(property_id)
+          )
+        `),
+    ]);
 
-    if (propsErr) {
-      result.errors.push(`Failed to fetch properties: ${propsErr.message}`);
+    if (propsRes.error) {
+      result.errors.push(`Failed to fetch properties: ${propsRes.error.message}`);
       return result;
     }
 
-    const allProps = properties || [];
+    const allProps = propsRes.data || [];
+    const assignedPropIdSet = new Set(
+      (orgPropsRes.data || []).map((op: any) => op.property_id).filter(Boolean)
+    );
+
+    const servicesByPropId = new Map<string, any[]>();
+    (servicesRes.data || []).forEach((s: any) => {
+      if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
+      const links = Array.isArray(s.property_links)
+        ? s.property_links
+        : s.property_links
+        ? [s.property_links]
+        : [];
+      links.forEach((l: any) => {
+        const pId = l?.org_property?.property_id;
+        if (pId) {
+          const list = servicesByPropId.get(pId) || [];
+          list.push(s);
+          servicesByPropId.set(pId, list);
+        }
+      });
+    });
 
     // 3. Fetch existing invoices for this billing period to prevent duplicate generation
     const { data: existingInvoices, error: invErr } = await supabase
@@ -127,8 +191,15 @@ export async function generateMonthlyPartnerInvoices(
           continue;
         }
 
-        // Find all properties assigned to this partner
-        const assignedProps = allProps.filter((p: any) => p.partner_id === partner.id);
+        // Find all eligible properties assigned to this partner (matching Finances rules)
+        const assignedProps = allProps.filter((p: any) => {
+          if (p.partner_id !== partner.id) return false;
+          if (!assignedPropIdSet.has(p.id)) return false;
+          if (p.status !== 'ACTIVE' && p.status !== 'COMPLETED' && p.status !== 'ONBOARDED') return false;
+          const propEffectiveDate = p.onboarding_date || p.created_at;
+          const propEffectiveMonth = propEffectiveDate ? String(propEffectiveDate).substring(0, 7) : '9999-99';
+          return propEffectiveMonth <= periodStartMonth;
+        });
         const partnerCircuitItems = allCircuitCommissions.filter((c) => c.partnerId === partner.id);
 
         // If partner has no assigned properties and no circuit payouts, skip invoice generation
@@ -137,7 +208,7 @@ export async function generateMonthlyPartnerInvoices(
           continue;
         }
 
-        // Calculate gross revenue and itemized commission
+        // Calculate gross revenue and itemized commission (base property + active services)
         const defaultRate = Number(partner.default_commission_rate || 10);
         let grossRevenue = 0;
         let totalCommission = 0;
@@ -150,8 +221,13 @@ export async function generateMonthlyPartnerInvoices(
               ? Number(p.partner_commission_override)
               : defaultRate;
 
-          const price = Number(p.monthly_price || 0);
-          const commission = price * (rate / 100);
+          const basePrice = Number(p.monthly_price || 0);
+          const propServices = (servicesByPropId.get(p.id) || []).reduce((sum: number, s: any) => {
+            const sMonth = s.created_at ? String(s.created_at).substring(0, 7) : '9999-99';
+            return sMonth <= periodStartMonth ? sum + Number(s.price || s.monthly_price || 0) : sum;
+          }, 0);
+          const price = Math.round((basePrice + propServices) * 100) / 100;
+          const commission = Math.round(price * (rate / 100) * 100) / 100;
 
           grossRevenue += price;
           totalCommission += commission;
@@ -162,6 +238,8 @@ export async function generateMonthlyPartnerInvoices(
             property_name: p.name,
             address: [p.address, p.city, p.state].filter(Boolean).join(', '),
             monthly_price: price,
+            base_monthly_price: basePrice,
+            services_monthly_price: Math.round(propServices * 100) / 100,
             commission_rate: rate,
             commission_amount: commission,
           };
@@ -209,7 +287,11 @@ export async function generateMonthlyPartnerInvoices(
           .single();
 
         if (insertErr) {
-          result.errors.push(`Failed to create invoice for partner ${partner.name}: ${insertErr.message}`);
+          if (insertErr.code === '23505' || insertErr.message?.includes('duplicate key')) {
+            result.skipped++;
+          } else {
+            result.errors.push(`Failed to create invoice for partner ${partner.name}: ${insertErr.message}`);
+          }
         } else if (createdInv) {
           result.generated++;
           result.invoices.push(createdInv);
