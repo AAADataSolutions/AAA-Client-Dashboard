@@ -31,12 +31,12 @@ export default function DashboardKpiCards({
         variants={itemVariants}
         className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
       >
-        {/* Card 1: Management Groups */}
+        {/* Card 1: Clients */}
         <Link href="/admin/organizations" className="block group">
           <div className="p-5 rounded-2xl bg-gradient-to-br from-blue-900 via-blue-800 to-indigo-900 text-white border border-blue-700/50 shadow-md hover:shadow-lg hover:border-blue-500/80 transition-all flex flex-col justify-between h-full">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-bold uppercase tracking-wider text-blue-100">
-                Management Groups
+                Clients
               </span>
               <div className="w-9 h-9 rounded-xl bg-white/10 text-white flex items-center justify-center border border-white/20 group-hover:scale-105 transition-transform backdrop-blur-xs">
                 <Building2 className="w-4 h-4" />
@@ -52,7 +52,7 @@ export default function DashboardKpiCards({
                   {superAdminKPIs.activeManagementGroupsCount} Active
                 </span>
                 <span className="text-blue-200 group-hover:text-white font-medium flex items-center gap-0.5">
-                  View groups &rarr;
+                  View clients &rarr;
                 </span>
               </div>
             </div>
@@ -147,7 +147,7 @@ export default function DashboardKpiCards({
       variants={itemVariants}
       className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4"
     >
-      {/* Card 1: Management Groups */}
+      {/* Card 1: Clients */}
       <Link href="/admin/organizations" className="block group">
         <motion.div
           variants={itemVariants}
@@ -155,7 +155,7 @@ export default function DashboardKpiCards({
         >
           <div className="flex items-center justify-between">
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-100">
-              Management Groups
+              Clients
             </span>
             <div className="w-7 h-7 rounded-lg text-white flex items-center justify-center">
               <Building2 size={18} />
@@ -165,7 +165,7 @@ export default function DashboardKpiCards({
             <span className="text-2xl font-bold text-slate-100">
               {stats.orgsCount}
             </span>
-            <span className="text-xs text-slate-200 ml-1.5 font-medium">Groups</span>
+            <span className="text-xs text-slate-200 ml-1.5 font-medium">Clients</span>
           </div>
           <p className="text-[11px] text-slate-200 mt-2">Active client tenants &rarr;</p>
         </motion.div>

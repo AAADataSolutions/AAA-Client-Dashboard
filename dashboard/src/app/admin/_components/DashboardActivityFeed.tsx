@@ -35,7 +35,7 @@ export default function DashboardActivityFeed({
           <div>
             <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
               <Building2 className="w-4 h-4 text-blue-600" />
-              Management Groups MRR Breakdown
+              Clients MRR Breakdown
             </h3>
             <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
               Portfolio volume, revenue share, and property breakdown.
@@ -50,7 +50,7 @@ export default function DashboardActivityFeed({
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="border-b border-slate-100 dark:border-[#222430] text-[10.5px] uppercase font-bold text-slate-400">
-                <th className="pb-2">Group</th>
+                <th className="pb-2">Client</th>
                 <th className="pb-2">Props</th>
                 <th className="pb-2 text-right">Monthly Rev</th>
                 <th className="pb-2 text-right">Share %</th>
@@ -78,7 +78,7 @@ export default function DashboardActivityFeed({
               {managementGroups.length === 0 && (
                 <tr>
                   <td colSpan={4} className="py-6 text-center text-slate-400">
-                    No management groups configured.
+                    No clients configured.
                   </td>
                 </tr>
               )}

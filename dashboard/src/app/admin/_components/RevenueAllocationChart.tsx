@@ -102,7 +102,7 @@ export default function RevenueAllocationChart({ superAdminKPIs }: RevenueAlloca
 
           <div className="space-y-2.5 text-xs">
             <div className="flex justify-between items-center py-1 border-b border-slate-200/60 dark:border-[#222430]">
-              <span className="text-slate-600 dark:text-slate-400">Total Management Groups</span>
+              <span className="text-slate-600 dark:text-slate-400">Total Clients</span>
               <span className="font-bold text-slate-900 dark:text-white">{superAdminKPIs.managementGroupsCount}</span>
             </div>
             <div className="flex justify-between items-center py-1 border-b border-slate-200/60 dark:border-[#222430]">

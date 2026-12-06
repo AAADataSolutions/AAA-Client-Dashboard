@@ -269,6 +269,7 @@ export function PropertyMasterDrawer({
                       drawerTab={drawerTab}
                       selectedPropForDrawer={selectedPropForDrawer}
                       propertyDrawerData={propertyDrawerData}
+                      onDataChanged={() => refreshDrawerData(selectedPropForDrawer.id)}
                     />
                   </>
                 )}
