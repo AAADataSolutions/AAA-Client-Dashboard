@@ -50,7 +50,7 @@ export default function ClientRayBaumPropertyPage({
     setLoading(true);
     try {
       // 1. Fetch Client Properties to identify name & address
-      const propRes = await fetch('/api/client/properties?limit=100');
+      const propRes = await fetch('/api/client/properties?limit=2000');
       const propJson = await propRes.json();
       let foundProp: any = null;
       if (propJson.success && Array.isArray(propJson.data)) {

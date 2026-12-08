@@ -176,7 +176,7 @@ export function usePortingActions({ loadData, showToast }: UsePortingActionsProp
     try {
       const [resAssigned, resAll] = await Promise.all([
         fetch(`/api/admin/porting/${record.id}/services`),
-        fetch(`/api/admin/services?limit=100`),
+        fetch(`/api/admin/services?limit=2000`),
       ]);
       const jsonAssigned = await resAssigned.json();
       const jsonAll = await resAll.json();

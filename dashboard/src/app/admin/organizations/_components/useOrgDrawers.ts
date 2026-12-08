@@ -77,7 +77,7 @@ export function useOrgDrawers({
     setShowAssignPropModal(true);
     setLoadingAvailableProps(true);
     try {
-      const res = await fetch('/api/admin/properties?status=ACTIVE&limit=100');
+      const res = await fetch('/api/admin/properties?status=ACTIVE&limit=2000');
       const json = await res.json();
       if (json.success) {
         const unassigned = (json.data || []).filter(

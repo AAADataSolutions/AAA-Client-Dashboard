@@ -76,7 +76,7 @@ export function useOrgDetailServices({
     setLoadingUnassignedServices(true);
     try {
       const [srvRes, typesRes] = await Promise.all([
-        fetch('/api/admin/services?limit=200'),
+        fetch('/api/admin/services?limit=2000'),
         fetch('/api/admin/service-types'),
       ]);
       const srvJson = await srvRes.json();

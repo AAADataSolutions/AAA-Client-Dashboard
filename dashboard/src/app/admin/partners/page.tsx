@@ -83,7 +83,7 @@ export default function AdminPartnersPage() {
         });
         const [resPartners, resProps] = await Promise.all([
           fetch(`/api/admin/partners?${params.toString()}`),
-          fetch('/api/admin/properties?limit=200'),
+          fetch('/api/admin/properties?limit=2000'),
         ]);
 
         const jsonPartners = await resPartners.json();

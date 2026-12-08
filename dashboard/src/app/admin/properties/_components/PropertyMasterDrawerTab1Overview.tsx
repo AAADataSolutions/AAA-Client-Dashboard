@@ -64,7 +64,7 @@ export function PropertyMasterDrawerTab1Overview({
     if (partnerOptions && partnerOptions.length > 0) {
       setLocalPartners(partnerOptions);
     } else {
-      fetch('/api/admin/partners?limit=100')
+      fetch('/api/admin/partners?limit=2000')
         .then((r) => r.json())
         .then((d) => {
           if (d.success && Array.isArray(d.data)) {

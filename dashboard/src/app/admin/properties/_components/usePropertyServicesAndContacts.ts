@@ -241,7 +241,7 @@ export function usePropertyServicesAndContacts({
     setShowAssignServiceModal(true);
 
     try {
-      const res = await fetch('/api/admin/services?limit=100');
+      const res = await fetch('/api/admin/services?limit=2000');
       const result = await res.json();
       if (result.success && Array.isArray(result.data)) {
         setAvailableServices(

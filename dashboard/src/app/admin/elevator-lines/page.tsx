@@ -68,7 +68,7 @@ export default function AdminElevatorLinesPage() {
 
   const fetchProperties = async () => {
     try {
-      const res = await fetch('/api/admin/properties?limit=100');
+      const res = await fetch('/api/admin/properties?limit=2000');
       const json = await res.json();
       if (json.success && json.data) {
         setPropertyOptions(json.data.map((p: any) => ({ id: p.id, name: p.name })));

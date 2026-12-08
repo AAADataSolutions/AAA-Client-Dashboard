@@ -153,7 +153,7 @@ export default function ClientPortingPage() {
 
   const handleOpenProperty = async (propId: string) => {
     try {
-      const res = await fetch(`/api/client/properties?limit=100`);
+      const res = await fetch(`/api/client/properties?limit=2000`);
       const json = await res.json();
       if (json.success && json.data) {
         const found = json.data.find((p: any) => p.id === propId || p.org_property_id === propId);

@@ -77,7 +77,7 @@ export default function AdminServicesPage() {
   useEffect(() => {
     async function loadProps() {
       try {
-        const res = await fetch('/api/admin/properties?limit=100');
+        const res = await fetch('/api/admin/properties?limit=2000');
         const data = await res.json();
         if (data.success && Array.isArray(data.data)) {
           setPropertyOptions(

@@ -82,7 +82,7 @@ export default function AdminPropertiesPage() {
   useEffect(() => {
     async function loadOrgs() {
       try {
-        const res = await fetch('/api/admin/organizations?limit=100');
+        const res = await fetch('/api/admin/organizations?limit=2000');
         const data = await res.json();
         if (data.success && Array.isArray(data.data)) {
           setOrgOptions(data.data.map((o: any) => ({ id: o.id, name: o.name })));
@@ -98,7 +98,7 @@ export default function AdminPropertiesPage() {
   useEffect(() => {
     async function loadPartners() {
       try {
-        const res = await fetch('/api/admin/partners?limit=100');
+        const res = await fetch('/api/admin/partners?limit=2000');
         const data = await res.json();
         if (data.success && Array.isArray(data.data)) {
           setPartnerOptions(

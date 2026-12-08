@@ -73,7 +73,7 @@ export function useOrgDetailProperties({
   const handleOpenAssignModal = async () => {
     setShowAssignPropModal(true);
     try {
-      const res = await fetch('/api/admin/properties?limit=100');
+      const res = await fetch('/api/admin/properties?limit=2000');
       const json = await res.json();
       if (json.success) {
         const unassigned = (json.data || []).filter(
@@ -139,7 +139,7 @@ export function useOrgDetailProperties({
     setLoadingPropServices(true);
     setViewingPropServices({ propName: prop.name, services: [] });
     try {
-      const res = await fetch(`/api/admin/services?limit=100`);
+      const res = await fetch(`/api/admin/services?limit=2000`);
       const json = await res.json();
       if (json.success) {
         const matching = (json.data || []).filter(
