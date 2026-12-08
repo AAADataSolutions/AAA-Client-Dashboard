@@ -9,6 +9,7 @@ export interface TicketEmailAttachment {
 
 export interface TicketEmailData {
   ticketId: string;
+  odooTicketRef?: string | null;
   subject: string;
   description: string;
   priority: string;
@@ -94,6 +95,12 @@ export async function sendTicketEmail(data: TicketEmailData) {
             <td style="padding: 9px 0; color: #64748b; width: 150px; font-weight: 600;">Ticket ID:</td>
             <td style="padding: 9px 0; font-weight: 700; color: #1e293b; font-family: monospace;">#${data.ticketId.substring(0, 8).toUpperCase()}</td>
           </tr>
+          ${data.odooTicketRef ? `
+          <tr style="border-bottom: 1px solid #f1f5f9;">
+            <td style="padding: 9px 0; color: #64748b; font-weight: 600;">Odoo Ticket #:</td>
+            <td style="padding: 9px 0; font-weight: 700; color: #4f46e5; font-family: monospace;">#${data.odooTicketRef}</td>
+          </tr>
+          ` : ''}
           <tr style="border-bottom: 1px solid #f1f5f9;">
             <td style="padding: 9px 0; color: #64748b; font-weight: 600;">Subject:</td>
             <td style="padding: 9px 0; font-weight: 700; color: #0f172a;">${data.subject}</td>
@@ -167,10 +174,11 @@ export async function sendTicketEmail(data: TicketEmailData) {
   `;
 
   try {
+    const odooPrefix = data.odooTicketRef ? ` [Odoo #${data.odooTicketRef}]` : '';
     const info = await transporter.sendMail({
       from: fromAddress,
       to: SUPPORT_EMAIL,
-      subject: `[Support Ticket] #${data.ticketId.substring(0, 8).toUpperCase()}: ${data.subject} — ${data.raisedByName} (${data.organizationName})`,
+      subject: `[Support Ticket] #${data.ticketId.substring(0, 8).toUpperCase()}${odooPrefix}: ${data.subject} — ${data.raisedByName} (${data.organizationName})`,
       html,
       attachments: data.attachments && data.attachments.length > 0 ? data.attachments : undefined,
     });
@@ -198,7 +206,7 @@ export async function sendTicketEmail(data: TicketEmailData) {
               </p>
               <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 20px;">
                 <p style="margin: 0 0 6px; font-size: 12px; color: #64748b; font-weight: 700;">Ticket Reference:</p>
-                <p style="margin: 0; font-size: 13px; font-family: monospace; font-weight: 700; color: #0f172a;">#${data.ticketId.substring(0, 8).toUpperCase()}</p>
+                <p style="margin: 0; font-size: 13px; font-family: monospace; font-weight: 700; color: #0f172a;">#${data.ticketId.substring(0, 8).toUpperCase()}${data.odooTicketRef ? ` (Odoo #${data.odooTicketRef})` : ''}</p>
                 <p style="margin: 8px 0 0; font-size: 12.5px; color: #475569;">Priority: <strong>${data.priority}</strong> &bull; Status: <strong>OPEN</strong></p>
               </div>
               <p style="font-size: 13.5px; color: #475569; line-height: 1.6;">
@@ -216,7 +224,7 @@ export async function sendTicketEmail(data: TicketEmailData) {
         await transporter.sendMail({
           from: fromAddress,
           to: data.raisedByEmail,
-          subject: `Ticket Received [#${data.ticketId.substring(0, 8).toUpperCase()}]: ${data.subject}`,
+          subject: `Ticket Received [#${data.ticketId.substring(0, 8).toUpperCase()}${data.odooTicketRef ? ` | Odoo #${data.odooTicketRef}` : ''}]: ${data.subject}`,
           html: clientReceiptHtml,
         });
         console.log('[SMTP Mailer] Client ticket receipt sent to:', data.raisedByEmail);

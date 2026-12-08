@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { sendTicketEmail } from '@/lib/email/mailer';
-import { syncNewTicketToOdoo } from '@/lib/odoo/ticket-sync';
+import { syncNewTicketToOdoo, syncOpenOdooTickets } from '@/lib/odoo/ticket-sync';
 
 // Generate a deterministic 8-digit ticket number from UUID
 function generateTicketNumber(uuid: string): string {
@@ -59,6 +59,13 @@ export async function GET(request: NextRequest) {
         metrics: { total: 0, open: 0, waitingOnClient: 0, resolvedOrClosed: 0, last24Hours: 0 },
       });
     }
+
+    // Pull latest Odoo status (throttled to every 60s) for this client's linked open tickets
+    await syncOpenOdooTickets({
+      db: createAdminClient() || supabase,
+      organizationPropertyIds: orgPropIds,
+      limit: 10,
+    });
 
     const { data: ticketRecords, error } = await supabase
       .from('tickets')
@@ -199,6 +206,7 @@ async function sendTicketNotifications({
   attachments = [],
   attachmentFileNames = [],
   userId,
+  odooTicketRef,
 }: {
   ticket: any;
   member: any;
@@ -208,6 +216,7 @@ async function sendTicketNotifications({
   attachments?: { filename: string; content?: Buffer; contentType?: string }[];
   attachmentFileNames?: string[];
   userId: string;
+  odooTicketRef?: string | null;
 }) {
   const dbClient = createAdminClient();
   const orgName = (member.organization as any)?.name || 'Client Organization';
@@ -218,6 +227,7 @@ async function sendTicketNotifications({
   try {
     await sendTicketEmail({
       ticketId: ticket.id,
+      odooTicketRef: odooTicketRef || null,
       subject: ticket.subject,
       description: ticket.description,
       priority: ticket.priority,
@@ -431,18 +441,6 @@ export async function POST(request: NextRequest) {
         }
       }
 
-      // Trigger email and in-app notifications with name, phone, and attachments
-      await sendTicketNotifications({
-        ticket: newTicket,
-        member,
-        propertyName,
-        category,
-        phone: phone_number,
-        attachments: emailAttachments,
-        attachmentFileNames: fileNames,
-        userId: user.id,
-      });
-
       const odooSync = await syncNewTicketToOdoo({
         db: createAdminClient() || supabase,
         ticketId: newTicket.id,
@@ -452,6 +450,19 @@ export async function POST(request: NextRequest) {
         description: newTicket.description,
         priority: newTicket.priority,
         category,
+      });
+
+      // Trigger email and in-app notifications with name, phone, Odoo ref, and attachments
+      await sendTicketNotifications({
+        ticket: newTicket,
+        member,
+        propertyName,
+        category,
+        phone: phone_number,
+        attachments: emailAttachments,
+        attachmentFileNames: fileNames,
+        userId: user.id,
+        odooTicketRef: odooSync.ticketRef || null,
       });
 
       return NextResponse.json({
@@ -544,6 +555,17 @@ export async function POST(request: NextRequest) {
       throw insertErr || new Error('Failed to create ticket');
     }
 
+    const odooSync = await syncNewTicketToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: newTicket.id,
+      propertyId: property_id,
+      organizationPropertyId: organization_property_id,
+      title: newTicket.subject,
+      description: newTicket.description,
+      priority: newTicket.priority,
+      category,
+    });
+
     // Trigger email and in-app notifications
     await sendTicketNotifications({
       ticket: newTicket,
@@ -554,17 +576,7 @@ export async function POST(request: NextRequest) {
       attachments: [],
       attachmentFileNames: [],
       userId: user.id,
-    });
-
-    const odooSync = await syncNewTicketToOdoo({
-      db: createAdminClient() || supabase,
-      ticketId: newTicket.id,
-      propertyId: property_id,
-      organizationPropertyId: organization_property_id,
-      title: newTicket.subject,
-      description: newTicket.description,
-      priority: newTicket.priority,
-      category,
+      odooTicketRef: odooSync.ticketRef || null,
     });
 
     return NextResponse.json({

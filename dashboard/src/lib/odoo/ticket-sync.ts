@@ -37,15 +37,18 @@ function extractTicketRef(payload: any): string | null {
   if (!payload) return null;
   const candidates = [
     payload?.ticket_ref,
-    payload?.ticket_id,
-    payload?.ref,
-    payload?.id,
     payload?.data?.ticket_ref,
-    payload?.data?.ticket_id,
-    payload?.data?.ref,
-    payload?.data?.id,
     payload?.ticket?.ticket_ref,
+    payload?.result?.ticket_ref,
+    payload?.ref,
+    payload?.data?.ref,
     payload?.ticket?.ref,
+    payload?.result?.ref,
+    payload?.ticket_id,
+    payload?.data?.ticket_id,
+    payload?.ticket?.ticket_id,
+    payload?.id,
+    payload?.data?.id,
   ];
   for (const c of candidates) {
     if (c !== undefined && c !== null && String(c).trim() !== '') {
@@ -245,6 +248,35 @@ export async function syncNewTicketToOdoo(params: {
     }
 
     const ticketRef = extractTicketRef(attempt.data);
+    if (!ticketRef) {
+      const noRefErr = 'Odoo API succeeded but did not return a ticket reference number.';
+      await safeUpdateTicketOdooFields(params.db, params.ticketId, {
+        odoo_sync_status: 'FAILED',
+        odoo_sync_error: noRefErr,
+      });
+      return { synced: false, error: noRefErr };
+    }
+
+    // Verify by reading back from Odoo so we never link to a wrong/already-existing ticket
+    try {
+      const verifyRes = await odooGetTicket(ticketRef);
+      if (verifyRes.success) {
+        const verifiedTicket = verifyRes.data?.data || verifyRes.data?.ticket || verifyRes.data;
+        const odooTitle = String(verifiedTicket?.title || verifiedTicket?.name || '').trim().toLowerCase();
+        const expectedTitle = String(params.title || '').trim().toLowerCase();
+        if (odooTitle && expectedTitle && odooTitle !== expectedTitle && !odooTitle.includes(expectedTitle)) {
+          const mismatchErr = `Odoo returned #${ticketRef} ("${verifiedTicket?.title || verifiedTicket?.name}"), which does not match "${params.title}". Check ODOO_BASE_URL (staging vs prod).`;
+          await safeUpdateTicketOdooFields(params.db, params.ticketId, {
+            odoo_sync_status: 'FAILED',
+            odoo_sync_error: mismatchErr,
+          });
+          return { synced: false, error: mismatchErr };
+        }
+      }
+    } catch {
+      // Non-blocking if GET verification is temporarily unavailable
+    }
+
     await safeUpdateTicketOdooFields(params.db, params.ticketId, {
       odoo_ticket_ref: ticketRef,
       odoo_sync_status: 'SYNCED',
@@ -349,6 +381,65 @@ export async function pullOdooTicketStatus(params: { db: any; ticketId: string }
     if (mappedStatus === 'CLOSED') updates.closed_at = new Date().toISOString();
   }
 
+  // Pull any replies/notes from Odoo if the endpoint returns a messages/comments/notes array
+  let pulledCommentsCount = 0;
+  try {
+    const rawMessages =
+      (Array.isArray(odooData?.messages) && odooData.messages) ||
+      (Array.isArray(odooData?.comments) && odooData.comments) ||
+      (Array.isArray(odooData?.notes) && odooData.notes) ||
+      (Array.isArray(odooData?.log_notes) && odooData.log_notes) ||
+      (Array.isArray(odooData?.chatter) && odooData.chatter) ||
+      [];
+
+    if (rawMessages.length > 0) {
+      const { data: existingComments } = await params.db
+        .from('ticket_comments')
+        .select('content')
+        .eq('ticket_id', ticket.id);
+      const existingSet = new Set(
+        (existingComments || []).map((c: any) => String(c.content || '').trim())
+      );
+
+      for (const msg of rawMessages) {
+        const rawBody = String(msg?.body || msg?.content || msg?.note || msg?.message || '')
+          .replace(/<[^>]+>/g, ' ')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!rawBody) continue;
+        // Skip notes that originated from OneDashboard
+        if (
+          rawBody.startsWith('[Support Reply]') ||
+          rawBody.startsWith('[Client Reply]') ||
+          rawBody.startsWith('[Internal Note]')
+        ) {
+          continue;
+        }
+        const authorLabel = msg?.author_name || msg?.author || 'Odoo Support';
+        const formatted = `[Odoo - ${authorLabel}]: ${rawBody}`;
+        if (existingSet.has(formatted) || existingSet.has(rawBody)) continue;
+
+        const fallbackAuthorId = ticket.assigned_to || ticket.created_by;
+        if (!fallbackAuthorId) continue;
+
+        const { error: cErr } = await params.db.from('ticket_comments').insert({
+          ticket_id: ticket.id,
+          author_id: fallbackAuthorId,
+          content: formatted,
+          is_internal: Boolean(msg?.is_internal),
+          created_at: msg?.created_at || msg?.date || new Date().toISOString(),
+        });
+        if (!cErr) {
+          existingSet.add(formatted);
+          pulledCommentsCount++;
+          updates.updated_at = new Date().toISOString();
+        }
+      }
+    }
+  } catch {
+    // Non-blocking if Odoo GET does not return chatter messages
+  }
+
   await params.db.from('tickets').update(updates).eq('id', ticket.id);
 
   return {
@@ -357,5 +448,49 @@ export async function pullOdooTicketStatus(params: { db: any; ticketId: string }
     ticketRef: ticket.odoo_ticket_ref,
     odooStage: stage || null,
     mappedStatus: mappedStatus || ticket.status,
+    pulledCommentsCount,
   };
+}
+
+let lastBatchOdooSyncAt = 0;
+
+export async function syncOpenOdooTickets(params: {
+  db: any;
+  organizationPropertyIds?: string[];
+  force?: boolean;
+  limit?: number;
+}) {
+  if (!isOdooConfigured()) return { syncedCount: 0, skipped: true };
+
+  const now = Date.now();
+  if (!params.force && now - lastBatchOdooSyncAt < 60_000) {
+    return { syncedCount: 0, throttled: true };
+  }
+  lastBatchOdooSyncAt = now;
+
+  try {
+    let query = params.db
+      .from('tickets')
+      .select('id, odoo_ticket_ref, status')
+      .not('odoo_ticket_ref', 'is', null)
+      .neq('status', 'CLOSED')
+      .order('updated_at', { ascending: false })
+      .limit(params.limit || 10);
+
+    if (params.organizationPropertyIds && params.organizationPropertyIds.length > 0) {
+      query = query.in('organization_property_id', params.organizationPropertyIds);
+    }
+
+    const { data: openLinked } = await query;
+    if (!openLinked || openLinked.length === 0) return { syncedCount: 0 };
+
+    let syncedCount = 0;
+    for (const t of openLinked) {
+      const r = await pullOdooTicketStatus({ db: params.db, ticketId: t.id });
+      if (r.success) syncedCount++;
+    }
+    return { syncedCount };
+  } catch {
+    return { syncedCount: 0 };
+  }
 }

@@ -3,7 +3,7 @@ import { createClient } from '@/lib/supabase/server';
 import { logAuditEvent } from '@/lib/audit/logger';
 import { sendTicketEmail } from '@/lib/email/mailer';
 import { createAdminClient } from '@/lib/supabase/admin';
-import { syncNewTicketToOdoo } from '@/lib/odoo/ticket-sync';
+import { syncNewTicketToOdoo, syncOpenOdooTickets } from '@/lib/odoo/ticket-sync';
 
 export async function GET(request: NextRequest) {
   try {
@@ -16,6 +16,9 @@ export async function GET(request: NextRequest) {
     const status = searchParams.get('status') || 'ALL';
     const priority = searchParams.get('priority') || 'ALL';
     const sortBy = searchParams.get('sortBy') || 'NEWEST';
+
+    // Background-safe batch pull from Odoo (throttled to every 60s) so table statuses stay updated
+    await syncOpenOdooTickets({ db: createAdminClient() || supabase, limit: 10 });
 
     const { data: tickets, error } = await supabase
       .from('tickets')
@@ -379,10 +382,21 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Dispatch email with person's name, phone, and attachments
+    const odooSync = await syncNewTicketToOdoo({
+      db: createAdminClient() || supabase,
+      ticketId: newTicket.id,
+      propertyId: property_id,
+      organizationPropertyId: targetOrgPropId,
+      title: newTicket.subject,
+      description: newTicket.description,
+      priority: newTicket.priority,
+    });
+
+    // Dispatch email with person's name, phone, Odoo ticket ref, and attachments
     try {
       await sendTicketEmail({
         ticketId: newTicket.id,
+        odooTicketRef: odooSync.ticketRef || null,
         subject: newTicket.subject,
         description: newTicket.description,
         priority: newTicket.priority,
@@ -409,17 +423,8 @@ export async function POST(request: NextRequest) {
         priority: newTicket.priority,
         status: newTicket.status,
         attachments_count: files.length,
+        odoo_ticket_ref: odooSync.ticketRef || null,
       },
-    });
-
-    const odooSync = await syncNewTicketToOdoo({
-      db: createAdminClient() || supabase,
-      ticketId: newTicket.id,
-      propertyId: property_id,
-      organizationPropertyId: targetOrgPropId,
-      title: newTicket.subject,
-      description: newTicket.description,
-      priority: newTicket.priority,
     });
 
     return NextResponse.json({
