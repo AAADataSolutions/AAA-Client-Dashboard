@@ -192,7 +192,17 @@ export async function GET(request: NextRequest) {
     }
 
     if (serverParam && serverParam !== 'ALL') {
-      targetDids = targetDids.filter((d) => String(d.pbx_server_id) === String(serverParam));
+      const hasExplicitTarget = Boolean(serviceId || phoneParam || (propertyId && propertyId !== 'ALL'));
+      if (hasExplicitTarget) {
+        const overrideId = Number(serverParam) as PbxServerId;
+        targetDids = targetDids.map((d) => ({
+          ...d,
+          pbx_server_id: overrideId,
+          pbx_server_label: getPbxServerLabel(overrideId),
+        }));
+      } else {
+        targetDids = targetDids.filter((d) => String(d.pbx_server_id) === String(serverParam));
+      }
     }
 
     const combinedCalls: Array<
@@ -221,7 +231,11 @@ export async function GET(request: NextRequest) {
         service_id: didItem.service_id || null,
       });
 
-      const calls = cdrRes.data?.calls || [];
+      const calls = Array.isArray(cdrRes.data?.calls)
+        ? cdrRes.data.calls
+        : Array.isArray(cdrRes.data)
+        ? cdrRes.data
+        : [];
       calls.forEach((c, idx) => {
         combinedCalls.push({
           ...c,
