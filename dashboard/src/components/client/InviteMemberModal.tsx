@@ -56,9 +56,14 @@ export const InviteMemberModal: React.FC<InviteMemberModalProps> = ({
         throw new Error(data.error || 'Failed to generate invitation.');
       }
 
+      const invitedEmail = email.trim();
       setGeneratedInviteLink(data.inviteUrl);
       setEmail('');
-      toast.success('Invitation link generated successfully.');
+      if (data.emailSent) {
+        toast.success(`Invitation email has been sent to ${invitedEmail}.`);
+      } else {
+        toast.success(data.message || 'Invitation link generated successfully.');
+      }
       onSuccess();
     } catch (err: any) {
       setError(err.message || 'Invitation failed');

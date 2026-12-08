@@ -15,7 +15,7 @@ interface ServicesMetricCardsProps {
 
 export function ServicesMetricCards({ metrics, fallbackTotal }: ServicesMetricCardsProps) {
   return (
-    <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {/* Card 1: Total Services */}
       <motion.div
         whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
@@ -61,7 +61,7 @@ export function ServicesMetricCards({ metrics, fallbackTotal }: ServicesMetricCa
       </motion.div>
 
       {/* Card 3: Porting / Pending */}
-      <motion.div
+      {/* <motion.div
         whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
         className="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg border border-blue-700/40 flex flex-col justify-between cursor-pointer"
       >
@@ -80,7 +80,7 @@ export function ServicesMetricCards({ metrics, fallbackTotal }: ServicesMetricCa
           <span className="text-xs text-slate-200 ml-1.5 font-medium">In Transit</span>
         </div>
         <p className="text-[11px] text-slate-200 mt-2">Carrier cutover window</p>
-      </motion.div>
+      </motion.div> */}
 
       {/* Card 4: Disconnected */}
       <motion.div
@@ -99,9 +99,9 @@ export function ServicesMetricCards({ metrics, fallbackTotal }: ServicesMetricCa
           <span className="text-2xl font-bold text-white">
             {metrics.disconnectedServices}
           </span>
-          <span className="text-xs text-slate-200 ml-1.5 font-medium">Inactive</span>
+          <span className="text-xs text-slate-200 ml-1.5 font-medium">Suspended</span>
         </div>
-        <p className="text-[11px] text-slate-200 mt-2">Deactivated services</p>
+        <p className="text-[11px] text-slate-200 mt-2">Suspended services</p>
       </motion.div>
     </motion.div>
   );

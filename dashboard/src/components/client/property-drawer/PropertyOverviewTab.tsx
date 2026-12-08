@@ -129,12 +129,12 @@ export function PropertyOverviewTab({ property, onPropertyUpdated }: PropertyOve
           </div>
         </div>
 
-        {property.billed_date && (
+        {(isBillingDone || property.billed_date) && (
           <div className="text-right">
             <span className="text-[10px] text-slate-400 block">Billed Date</span>
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1">
+            <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1 justify-end">
               <Calendar className="w-3 h-3 text-slate-400" />
-              <span>{property.billed_date}</span>
+              <span>{property.billed_date || property.onboarding_date || '—'}</span>
             </span>
           </div>
         )}

@@ -125,7 +125,7 @@ export function PropertyE911Tab({ property, e911 }: PropertyE911TabProps) {
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           {/* Dispatchable Location Status */}
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
-            <span className="text-[10px] text-slate-400 block mb-1">Dispatchable Location Status</span>
+            <span className="text-[10px] text-slate-400 block mb-1">Ray Baum and Kary's Law</span>
             {isRayBaumActive ? (
               <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
                 <Check className="w-4 h-4 text-emerald-500 shrink-0" />
@@ -140,7 +140,7 @@ export function PropertyE911Tab({ property, e911 }: PropertyE911TabProps) {
           </div>
 
           {/* Direct 911 Dialing (Kari's Law) */}
-          <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
+          {/* <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
             <span className="text-[10px] text-slate-400 block mb-1">Direct 911 Dialing (Kari&apos;s Law)</span>
             {isRayBaumActive ? (
               <span className="text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1.5">
@@ -153,9 +153,9 @@ export function PropertyE911Tab({ property, e911 }: PropertyE911TabProps) {
                 <span>Dialing Audit Required</span>
               </span>
             )}
-          </div>
+          </div> */}
 
-          {/* Automated Notification Logs */}
+          {/* Automated Notification Logs
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
             <span className="text-[10px] text-slate-400 block mb-1">Automated Notification Logs</span>
             <span className="font-bold text-slate-900 dark:text-white">
@@ -163,7 +163,7 @@ export function PropertyE911Tab({ property, e911 }: PropertyE911TabProps) {
                 ? 'Enabled (Instant SMS/Email)'
                 : 'Disabled'}
             </span>
-          </div>
+          </div> */}
 
           {/* PSAP Verification Timestamp */}
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">

@@ -391,15 +391,35 @@ export function CreatePropertyModal({
                   <label className="font-bold text-black dark:text-white block">Billing Status</label>
                   <select
                     value={formData.billing_status}
-                    onChange={(e) =>
-                      setFormData({ ...formData, billing_status: e.target.value as 'BILLING_DONE' | 'BILLING_PENDING' })
-                    }
+                    onChange={(e) => {
+                      const nextStatus = e.target.value as 'BILLING_DONE' | 'BILLING_PENDING';
+                      setFormData({
+                        ...formData,
+                        billing_status: nextStatus,
+                        billed_date:
+                          nextStatus === 'BILLING_DONE'
+                            ? formData.billed_date || new Date().toISOString().slice(0, 10)
+                            : null,
+                      });
+                    }}
                     className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white text-xs cursor-pointer focus:outline-none focus:border-blue-500 font-semibold"
                   >
                     <option value="BILLING_DONE">Billing Done (Billed)</option>
                     <option value="BILLING_PENDING">Billing Pending</option>
                   </select>
                 </div>
+
+                {formData.billing_status === 'BILLING_DONE' && (
+                  <div className="space-y-1">
+                    <label className="font-bold text-black dark:text-white block">Billed Date</label>
+                    <input
+                      type="date"
+                      value={formData.billed_date || ''}
+                      onChange={(e) => setFormData({ ...formData, billed_date: e.target.value || null })}
+                      className="w-full px-3 py-2 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded-lg text-slate-900 dark:text-white text-xs cursor-pointer focus:outline-none focus:border-blue-500 font-mono"
+                    />
+                  </div>
+                )}
               </div>
 
               <div className="flex justify-end gap-2.5 pt-4 border-t border-slate-100 dark:border-[#222430] shrink-0">

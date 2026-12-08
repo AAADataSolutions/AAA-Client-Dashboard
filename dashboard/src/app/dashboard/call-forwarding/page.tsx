@@ -7,8 +7,10 @@ import {
   Search,
   RefreshCw,
   PhoneForwarded,
+  PhoneCall,
   ShieldBan,
 } from 'lucide-react';
+import { motion } from 'framer-motion';
 import { useToast } from '@/components/client/ClientToast';
 import { ClientDidItem, ForwardingTarget, SavedContact } from './_components/types';
 import { CallForwardingModal } from './_components/CallForwardingModal';
@@ -223,18 +225,62 @@ export default function ClientCallForwardingPage() {
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430]">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Your Phone Lines (DIDs)</span>
-          <p className="text-2xl font-bold text-slate-900 dark:text-white mt-1">{metrics.totalDids}</p>
-        </div>
-        <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/20 border border-emerald-200/80 dark:border-emerald-900/40">
-          <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 uppercase">Currently Forwarding (ON)</span>
-          <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-300 mt-1">{metrics.forwardingOnCount}</p>
-        </div>
-        <div className="p-4 rounded-2xl bg-white dark:bg-[#13151c] border border-slate-200/80 dark:border-[#222430]">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase">Normal PBX Routing (OFF)</span>
-          <p className="text-2xl font-bold text-slate-700 dark:text-slate-200 mt-1">{metrics.forwardingOffCount}</p>
-        </div>
+        <motion.div
+          whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
+          className="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg border border-blue-700/40 flex flex-col justify-between cursor-pointer"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-100">
+              Your Phone Lines (DIDs)
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-white/10 text-white flex items-center justify-center">
+              <PhoneCall className="w-4 h-4 text-white" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-white">{metrics.totalDids}</span>
+            <span className="text-xs text-slate-200 ml-1.5 font-medium">Total DIDs</span>
+          </div>
+          <p className="text-[11px] text-slate-200 mt-2">Provisioned hotel phone lines</p>
+        </motion.div>
+
+        <motion.div
+          whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
+          className="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg border border-blue-700/40 flex flex-col justify-between cursor-pointer"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-100">
+              Currently Forwarding (ON)
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-white/10 text-white flex items-center justify-center">
+              <PhoneForwarded className="w-4 h-4 text-white" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-white">{metrics.forwardingOnCount}</span>
+            <span className="text-xs text-slate-200 ml-1.5 font-medium">Active</span>
+          </div>
+          <p className="text-[11px] text-slate-200 mt-2">Redirecting to backup numbers</p>
+        </motion.div>
+
+        <motion.div
+          whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
+          className="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg border border-blue-700/40 flex flex-col justify-between cursor-pointer"
+        >
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-100">
+              Normal PBX Routing (OFF)
+            </span>
+            <div className="w-8 h-8 rounded-lg bg-white/10 text-white flex items-center justify-center">
+              <Radio className="w-4 h-4 text-white" />
+            </div>
+          </div>
+          <div className="mt-3">
+            <span className="text-2xl font-bold text-white">{metrics.forwardingOffCount}</span>
+            <span className="text-xs text-slate-200 ml-1.5 font-medium">Standard</span>
+          </div>
+          <p className="text-[11px] text-slate-200 mt-2">Routing normally to hotel PBX</p>
+        </motion.div>
       </div>
 
       {/* Section Tabs */}

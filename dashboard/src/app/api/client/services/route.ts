@@ -143,7 +143,9 @@ export async function GET(request: NextRequest) {
     const pendingPortingServices = allServices.filter(
       (s) => s.status === 'PORTING' || s.status === 'PENDING_PORT'
     ).length;
-    const disconnectedServices = allServices.filter((s) => s.status === 'DISCONNECTED').length;
+    const disconnectedServices = allServices.filter(
+      (s) => s.status === 'SUSPENDED' || s.status === 'DISCONNECTED'
+    ).length;
 
     // Apply In-Memory Filters & Search
     let filtered = allServices;

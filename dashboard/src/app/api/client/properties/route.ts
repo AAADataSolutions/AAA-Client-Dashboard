@@ -139,7 +139,7 @@ export async function GET(request: NextRequest) {
         );
         totalOpenTicketsCount += openTix.length;
 
-        const propStatus = op.status || prop.status || 'ACTIVE';
+        const propStatus = prop.status || op.status || 'ACTIVE';
         const gmName = prop.general_manager_name || prop.contact_person_name || null;
         const gmPhone = prop.general_manager_phone || prop.main_phone || null;
         const gmEmail = prop.general_manager_email || prop.contact_person_email || null;

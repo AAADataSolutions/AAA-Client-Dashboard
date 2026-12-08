@@ -243,7 +243,7 @@ export function PropertyMasterDrawerTab3E911({
         </span>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
-            <span className="text-[10px] text-slate-400 block mb-1">Dispatchable Location Status</span>
+            <span className="text-[10px] text-slate-400 block mb-1">Ray Baum and Kary's Law</span>
             {isEditingE911 ? (
               <select
                 value={rayBaumStatus}
@@ -268,7 +268,7 @@ export function PropertyMasterDrawerTab3E911({
             )}
           </div>
 
-          <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
+          {/* <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
             <span className="text-[10px] text-slate-400 block mb-1">Direct 911 Dialing (Kari&apos;s Law)</span>
             {isRayBaumActive ? (
               <span className="font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 mt-0.5">
@@ -279,9 +279,9 @@ export function PropertyMasterDrawerTab3E911({
                 <AlertTriangle className="w-3.5 h-3.5" /> Dialing Audit Required
               </span>
             )}
-          </div>
+          </div> */}
 
-          <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
+          {/* <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
             <span className="text-[10px] text-slate-400 block mb-1">Automated Notification Logs</span>
             {isEditingE911 ? (
               <select
@@ -297,7 +297,7 @@ export function PropertyMasterDrawerTab3E911({
                 {propertyDrawerData?.e911?.ray_baud_and_logs_enabled ? 'Enabled (Instant SMS/Email)' : 'Disabled'}
               </span>
             )}
-          </div>
+          </div> */}
 
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">
             <span className="text-[10px] text-slate-400 block mb-1">PSAP Registry Status</span>

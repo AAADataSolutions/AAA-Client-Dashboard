@@ -153,6 +153,11 @@ export function ContactsDrawerAndModals({
                                 Primary Contact
                               </span>
                             )}
+                            {contact.is_member && (
+                              <span className="px-2 py-0.2 rounded text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200/60">
+                                Portal Member
+                              </span>
+                            )}
                             <span className="text-[10px] font-semibold text-slate-400">
                               ({contact.role})
                             </span>
@@ -176,13 +181,15 @@ export function ContactsDrawerAndModals({
                               <Copy className="w-3.5 h-3.5" />
                             )}
                           </button>
-                          <button
-                            onClick={() => setContactToDelete({ id: contact.id, name: contact.name })}
-                            className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                            title="Remove Contact"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
+                          {!contact.is_member && (
+                            <button
+                              onClick={() => setContactToDelete({ id: contact.id, name: contact.name })}
+                              className="p-1.5 rounded-lg text-rose-500 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
+                              title="Remove Contact"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </div>
                     ))}

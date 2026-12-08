@@ -161,6 +161,11 @@ export async function GET(
       success: true,
       data: {
         ...prop,
+        billed_date:
+          prop.billed_date ||
+          (prop.billing_status === 'BILLING_DONE'
+            ? prop.onboarding_date || (prop.created_at ? prop.created_at.slice(0, 10) : null)
+            : null),
         org_property_id: orgProp.id,
         org_property_status: orgProp.status,
         services: servicesList,

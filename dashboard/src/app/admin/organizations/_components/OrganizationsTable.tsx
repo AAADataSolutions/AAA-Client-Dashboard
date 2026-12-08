@@ -165,7 +165,7 @@ export function OrganizationsTable({
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-[#20222c] text-xs">
                 {displayedOrganizations.map((org: OrgRecord) => {
-                  const peopleCount = org.people_count || (org as any).contacts_count || (org.members?.length || 1);
+                  const peopleCount = org.people_count ?? (org as any).contacts_count ?? (org.members?.length || 0);
 
                   return (
                     <tr

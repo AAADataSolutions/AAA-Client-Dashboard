@@ -387,9 +387,12 @@ export async function POST(request: NextRequest) {
       ray_baud_and_logs_enabled: isE911Verified,
       ray_baum_status: resolvedRayBaum,
       billing_status: body.billing_status || 'BILLING_PENDING',
-      billed_date: body.billed_date !== undefined
-        ? body.billed_date
-        : (body.billing_status === 'BILLING_DONE' ? (resolvedOnboardingDate || new Date().toISOString().slice(0, 10)) : null),
+      billed_date:
+        body.billing_status === 'BILLING_DONE'
+          ? (body.billed_date && String(body.billed_date).trim()
+              ? String(body.billed_date).trim()
+              : resolvedOnboardingDate || new Date().toISOString().slice(0, 10))
+          : null,
       default_pbx_server_id: [1, 2, 3].includes(Number(body.default_pbx_server_id))
         ? Number(body.default_pbx_server_id)
         : 1,

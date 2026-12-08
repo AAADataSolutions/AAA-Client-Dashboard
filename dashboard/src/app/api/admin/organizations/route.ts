@@ -5,6 +5,7 @@ import { logAdminAction } from '@/lib/audit/logger';
 import { sendInviteEmail } from '@/lib/email/mailer';
 import { getAppBaseUrl } from '@/lib/utils/url';
 import { pbxCreateManagementUser, normalizePortalUsername } from '@/lib/pbx/client';
+import { mergeOrgPeople } from '@/lib/organizations/mergeOrgPeople';
 import crypto from 'crypto';
 
 export async function GET(request: NextRequest) {
@@ -87,6 +88,7 @@ export async function GET(request: NextRequest) {
       });
 
       const orgContacts = Array.isArray(org.contacts) ? org.contacts : [];
+      const mergedPeople = mergeOrgPeople(orgContacts, org.members || [], org);
       const primaryContactRecord = orgContacts.find((c: any) => c.is_primary) || orgContacts[0] || null;
 
       const primaryMember = members.find((m: any) => m.is_primary) || members[0] || null;
@@ -147,7 +149,8 @@ export async function GET(request: NextRequest) {
         },
         members,
         contacts: orgContacts,
-        contacts_count: orgContacts.length > 0 ? orgContacts.length : members.length,
+        people_count: mergedPeople.length,
+        contacts_count: mergedPeople.length,
         created_at: org.created_at,
         updated_at: org.updated_at || org.created_at,
       };

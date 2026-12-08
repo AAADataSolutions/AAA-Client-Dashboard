@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { logAdminAction } from '@/lib/audit/logger';
+import { mergeOrgPeople } from '@/lib/organizations/mergeOrgPeople';
 
 export async function GET(
   request: NextRequest,
@@ -19,7 +20,7 @@ export async function GET(
       .eq('id', orgId)
       .single();
 
-    // 2. Fetch direct Organization Contacts ONLY (completely separate from Client Portal Team Members)
+    // 2. Fetch direct Organization Contacts and portal Organization Members
     const { data: dbOrgContacts, error: ocErr } = await dbClient
       .from('organization_contacts')
       .select('*')
@@ -31,32 +32,17 @@ export async function GET(
       console.warn('Error fetching organization_contacts:', ocErr.message);
     }
 
-    const contacts: any[] = (dbOrgContacts || []).map((oc: any) => ({
-      id: oc.id,
-      name: oc.name,
-      email: oc.email,
-      phone: oc.phone || '—',
-      role: oc.role || 'Contact',
-      is_primary: Boolean(oc.is_primary),
-      status: 'ACTIVE',
-      created_at: oc.created_at,
-    }));
+    const { data: dbOrgMembers, error: omErr } = await dbClient
+      .from('organization_members')
+      .select('id, role, status, created_at, profile:profiles(id, full_name, email, phone_number, status)')
+      .eq('organization_id', orgId)
+      .order('created_at', { ascending: false });
 
-    // If no contacts record yet in organization_contacts, fallback to organization's metadata
-    if (contacts.length === 0 && org && org.email) {
-      contacts.push({
-        id: `org-contact-default-${org.id}`,
-        name: `${org.name} Contact`,
-        email: org.email || '—',
-        phone: org.phone || '—',
-        role: 'Primary Contact',
-        is_primary: true,
-        status: 'ACTIVE',
-        created_at: org.created_at,
-      });
+    if (omErr) {
+      console.warn('Error fetching organization_members:', omErr.message);
     }
 
-    contacts.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0));
+    const contacts = mergeOrgPeople(dbOrgContacts || [], dbOrgMembers || [], org);
 
     return NextResponse.json({ success: true, data: contacts });
   } catch (err: any) {

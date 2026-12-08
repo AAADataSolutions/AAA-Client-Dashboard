@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
 import { createAdminClient } from '@/lib/supabase/admin';
 import { getAppBaseUrl } from '@/lib/utils/url';
+import { mergeOrgPeople } from '@/lib/organizations/mergeOrgPeople';
 
 export async function handleGetOrganization(
   request: NextRequest,
@@ -129,7 +130,7 @@ export async function handleGetOrganization(
     };
   });
 
-  // 3. Fetch Organization Contacts (Directory / Address Book for Admin)
+  // 3. Fetch Organization Contacts & Portal Team Members
   const { data: rawOrgContacts } = await dbClient
     .from('organization_contacts')
     .select('*')
@@ -137,32 +138,13 @@ export async function handleGetOrganization(
     .order('is_primary', { ascending: false })
     .order('created_at', { ascending: false });
 
-  const contacts: any[] = (rawOrgContacts || []).map((oc: any) => ({
-    id: oc.id,
-    name: oc.name,
-    email: oc.email,
-    phone: oc.phone || '—',
-    role: oc.role || 'Contact',
-    is_primary: Boolean(oc.is_primary),
-    status: 'ACTIVE',
-    created_at: oc.created_at,
-  }));
+  const { data: rawOrgMembers } = await dbClient
+    .from('organization_members')
+    .select('id, role, status, created_at, profile:profiles(id, full_name, email, phone_number, status)')
+    .eq('organization_id', id)
+    .order('created_at', { ascending: false });
 
-  // Fallback if no contacts yet
-  if (contacts.length === 0 && org.email) {
-    contacts.push({
-      id: `org-contact-default-${org.id}`,
-      name: `${org.name} Contact`,
-      email: org.email,
-      phone: org.phone || '—',
-      role: 'Primary Contact',
-      is_primary: true,
-      status: 'ACTIVE',
-      created_at: org.created_at,
-    });
-  }
-
-  contacts.sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0));
+  const contacts = mergeOrgPeople(rawOrgContacts || [], rawOrgMembers || [], org);
 
   const primaryContact = contacts.find((c) => c.is_primary) || contacts[0] || {
     name: `${org.name} Contact`,

@@ -98,6 +98,7 @@ export function PropertyMasterDrawerTab1Overview({
   const [monthlyPrice, setMonthlyPrice] = useState('');
   const [onboardingDate, setOnboardingDate] = useState('');
   const [billingStatus, setBillingStatus] = useState<'BILLING_DONE' | 'BILLING_PENDING'>('BILLING_PENDING');
+  const [billedDate, setBilledDate] = useState('');
   const [partnerId, setPartnerId] = useState('');
   const [partnerCommOverride, setPartnerCommOverride] = useState('');
   const [serverId, setServerId] = useState('');
@@ -145,6 +146,7 @@ export function PropertyMasterDrawerTab1Overview({
         ? 'BILLING_DONE'
         : 'BILLING_PENDING'
     );
+    setBilledDate(prop.billed_date || (selectedPropForDrawer as any).billed_date || '');
     setPartnerId(prop.partner_id || (selectedPropForDrawer as any).partner_id || '');
     setPartnerCommOverride(
       prop.partner_commission_override !== null && prop.partner_commission_override !== undefined
@@ -210,6 +212,10 @@ export function PropertyMasterDrawerTab1Overview({
         monthly_price: monthlyPrice === '' ? null : Number(monthlyPrice),
         onboarding_date: onboardingDate.trim() || null,
         billing_status: billingStatus,
+        billed_date:
+          billingStatus === 'BILLING_DONE'
+            ? billedDate.trim() || new Date().toISOString().slice(0, 10)
+            : null,
         partner_id: partnerId.trim() || null,
         partner_commission_override: partnerCommOverride === '' ? null : Number(partnerCommOverride),
         server_id: serverId.trim() || null,
@@ -349,6 +355,8 @@ export function PropertyMasterDrawerTab1Overview({
         setOnboardingDate={setOnboardingDate}
         billingStatus={billingStatus}
         setBillingStatus={setBillingStatus}
+        billedDate={billedDate}
+        setBilledDate={setBilledDate}
         handleQuickUpdateBillingStatus={handleQuickUpdateBillingStatus}
         partnerId={partnerId}
         setPartnerId={setPartnerId}

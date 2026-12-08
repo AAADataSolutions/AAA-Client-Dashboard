@@ -165,43 +165,8 @@ export async function GET() {
       ticketsInLast24Hours = ticketsList.filter((t) => t.created_at >= oneDayAgo).length;
     }
 
-    // 6. Fetch E911 Records for Attention Required
-    let e911Issues: any[] = [];
-    if (orgPropIds.length > 0) {
-      const { data: e911s } = await db
-        .from('e911_records')
-        .select('*, organization_property:organization_properties(property:properties(name))')
-        .in('organization_property_id', orgPropIds)
-        .in('status', ['PENDING', 'CORRECTION_REQUIRED', 'FAILED']);
-      e911Issues = e911s || [];
-    }
-
-    // Build Attention Required Queue
+    // 6. Build Attention Required Queue (Urgent Tickets, Scheduled Cutovers, Active Call Forwarding)
     const attentionRequired: any[] = [];
-
-    const correctionCount = e911Issues.filter((e) => e.status === 'CORRECTION_REQUIRED').length;
-    if (correctionCount > 0) {
-      attentionRequired.push({
-        id: 'e911-corr',
-        severity: 'CRITICAL',
-        title: `${correctionCount} E911 correction${correctionCount > 1 ? 's' : ''} required`,
-        description: 'PSAP civic address mismatch detected. Please review emergency location.',
-        actionLabel: 'Review E911 →',
-        actionHref: '/dashboard/e911',
-      });
-    }
-
-    const failedCount = e911Issues.filter((e) => e.status === 'FAILED').length;
-    if (failedCount > 0) {
-      attentionRequired.push({
-        id: 'e911-fail',
-        severity: 'CRITICAL',
-        title: `${failedCount} E911 verification${failedCount > 1 ? 's' : ''} failed`,
-        description: 'Address validation rejected by MSAG carrier database.',
-        actionLabel: 'Fix Location →',
-        actionHref: '/dashboard/e911',
-      });
-    }
 
     const urgentTickets = ticketsList.filter((t) => t.priority === 'URGENT' && t.status !== 'CLOSED' && t.status !== 'RESOLVED');
     if (urgentTickets.length > 0) {
@@ -212,18 +177,6 @@ export async function GET() {
         description: 'High-priority voice service request requires engineering attention.',
         actionLabel: 'View Tickets →',
         actionHref: '/dashboard/tickets',
-      });
-    }
-
-    const waitingOnb = onboardingRecords.filter((o) => o.status === 'SOF_WAITING' || o.status === 'PORTING_WAITING');
-    if (waitingOnb.length > 0) {
-      attentionRequired.push({
-        id: 'onb-waiting',
-        severity: 'ATTENTION',
-        title: `${waitingOnb.length} property onboarding${waitingOnb.length > 1 ? 's' : ''} awaiting sign-off`,
-        description: 'Pending carrier Service Order Form (SOF) or porting authorization.',
-        actionLabel: 'Track Onboarding →',
-        actionHref: '/dashboard/onboarding',
       });
     }
 
@@ -239,24 +192,121 @@ export async function GET() {
       });
     }
 
-    // Build Upcoming Deadlines
+    // 7. Call Forwarding ON Status for Organization DIDs (non-blocking)
+    const propNameById = new Map<string, string>();
+    const propIds: string[] = [];
+    (orgProps || []).forEach((op: any) => {
+      const p = Array.isArray(op.property) ? op.property[0] : op.property;
+      if (p?.id) {
+        propIds.push(p.id);
+        propNameById.set(p.id, p.name || 'Property');
+      }
+    });
+
+    try {
+      const seenSvcIds = new Set<string>();
+      const cfServices: Array<{ svc: any; propName: string }> = [];
+
+      if (orgPropIds.length > 0) {
+        const { data: opSvcs } = await db
+          .from('organization_property_services')
+          .select(`
+            organization_property:organization_properties(property_id, property:properties(name)),
+            service:services(*)
+          `)
+          .in('organization_property_id', orgPropIds);
+
+        (opSvcs || []).forEach((row: any) => {
+          const s = Array.isArray(row.service) ? row.service[0] : row.service;
+          if (!s?.id || seenSvcIds.has(s.id)) return;
+          if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
+          const op = Array.isArray(row.organization_property) ? row.organization_property[0] : row.organization_property;
+          const p = Array.isArray(op?.property) ? op.property[0] : op?.property;
+          const pName = p?.name || propNameById.get(op?.property_id || s.property_id) || 'Property';
+          seenSvcIds.add(s.id);
+          cfServices.push({ svc: s, propName: pName });
+        });
+      }
+
+      if (propIds.length > 0) {
+        const { data: directSvcs } = await db
+          .from('services')
+          .select('*')
+          .in('property_id', propIds);
+
+        (directSvcs || []).forEach((s: any) => {
+          if (!s?.id || seenSvcIds.has(s.id)) return;
+          if (s.status === 'DISCONNECTED' || s.status === 'INACTIVE') return;
+          seenSvcIds.add(s.id);
+          cfServices.push({ svc: s, propName: propNameById.get(s.property_id) || 'Property' });
+        });
+      }
+
+      cfServices.forEach(({ svc, propName }) => {
+        const didLabel = svc.phone_number || svc.normalized_did || svc.service_name || 'DID';
+        const isOn = svc.call_forwarding_state === 'ON';
+        if (!isOn) return;
+
+        const targets = Array.isArray(svc.active_forwarding_numbers) ? svc.active_forwarding_numbers : [];
+        const destSummary =
+          targets.length > 1
+            ? `${targets[0]?.number || ''} (+${targets.length - 1} more)`
+            : targets[0]?.number || svc.call_forwarding_destination || '';
+
+        attentionRequired.push({
+          id: `cf-on-${svc.id}`,
+          severity: 'ATTENTION',
+          title: `Call Forwarding ON for ${didLabel}`,
+          description: `${propName}${destSummary ? ` • Forwarding active → ${destSummary}` : ' • Forwarding active'}`,
+          actionLabel: 'Manage →',
+          actionHref: '/dashboard/call-forwarding',
+        });
+      });
+    } catch {
+      // Non-blocking if PBX call forwarding columns are not yet present
+    }
+
+    // Build Upcoming Deadlines (last 3 properties currently under porting)
     const upcomingDeadlines: any[] = [];
-    [...onboardingRecords, ...portingRecords]
-      .filter((item) => item.target_date)
-      .slice(0, 5)
+    const seenPortingProps = new Set<string>();
+    portingRecords
+      .filter((item) => {
+        const st = (item.status || '').toUpperCase();
+        return (
+          Boolean(item.target_date) &&
+          st !== 'COMPLETED' &&
+          st !== 'ONBOARDED' &&
+          st !== 'CANCELLED' &&
+          st !== 'REJECTED'
+        );
+      })
+      .filter((item) => {
+        const propKey =
+          item.property_id ||
+          item.organization_property?.property?.id ||
+          item.organization_property_id ||
+          item.id;
+        if (seenPortingProps.has(propKey)) return false;
+        seenPortingProps.add(propKey);
+        return true;
+      })
+      .slice(0, 3)
       .forEach((item, idx) => {
-        const propName = item.organization_property?.property?.name || 'Property Location';
+        const propName =
+          item.organization_property?.property?.name ||
+          (item.property_id ? propNameById.get(item.property_id) : null) ||
+          'Property Location';
         const dateObj = new Date(item.target_date);
         const month = dateObj.toLocaleString('en-US', { month: 'short' }).toUpperCase();
         const day = dateObj.getDate().toString();
 
         upcomingDeadlines.push({
-          id: `dl-${idx}`,
+          id: `dl-${item.id || idx}`,
           month,
           day,
           propertyName: propName,
           stage: item.status?.replace(/_/g, ' ') || 'In Progress',
-          type: item.signed_at !== undefined ? 'Onboarding' : 'Porting',
+          type: 'Porting',
         });
       });
 

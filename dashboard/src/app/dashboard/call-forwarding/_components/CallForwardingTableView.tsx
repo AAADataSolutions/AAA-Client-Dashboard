@@ -113,7 +113,7 @@ export function CallForwardingTableView({
                           <strong className="font-mono">{item.active_forwarding_numbers[0].number}</strong>
                         </span>
                       ) : (
-                        <span className="text-slate-400 text-[11px]">Hotel Front Desk / Default PBX</span>
+                        <span className="text-slate-400 text-[11px] text-center">__</span>
                       )}
                     </td>
 

@@ -73,9 +73,9 @@ export function PropertiesFilterBar({
           className="text-xs px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#181920] border border-slate-200 dark:border-[#252733] text-slate-700 dark:text-slate-300 focus:outline-none focus:ring-1 focus:ring-blue-500 cursor-pointer"
         >
           <option value="ALL">All Statuses</option>
-          <option value="ACTIVE">Active</option>
-          <option value="ONBOARDING">Onboarding</option>
+          <option value="ACTIVE">Onboarded</option>
           <option value="INACTIVE">Inactive</option>
+          <option value="ARCHIVED">Archived</option>
         </select>
 
         {/* Onboarding Stage Filter */}

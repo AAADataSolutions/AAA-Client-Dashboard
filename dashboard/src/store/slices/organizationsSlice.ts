@@ -8,6 +8,7 @@ export interface OrgContact {
   phone: string;
   role: string;
   is_primary: boolean;
+  is_member?: boolean;
   status: string;
   created_at?: string;
 }

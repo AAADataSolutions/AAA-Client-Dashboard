@@ -276,7 +276,6 @@ export default function ClientDashboardOverviewPage() {
                 <div className="py-8 text-center text-xs text-slate-400 space-y-1">
                   <CheckCircle2 className="w-6 h-6 text-emerald-500 mx-auto" />
                   <p className="font-semibold text-slate-800 dark:text-slate-200">No Critical Operational Triggers</p>
-                  <p className="text-[11px]">All emergency routes, onboardings, and porting queues are in order.</p>
                 </div>
               ) : (
                 attentionQueue.map((item: any) => (
@@ -435,9 +434,6 @@ export default function ClientDashboardOverviewPage() {
           </div>
 
           <div className="pt-2 border-t border-slate-100 dark:border-[#222430] flex items-center justify-between">
-            <span className="text-[11px] text-slate-400">
-              Avg Engineering response: <strong>&lt; 15 mins</strong>
-            </span>
             <Link
               href="/dashboard/tickets"
               className="text-[11.5px] font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"

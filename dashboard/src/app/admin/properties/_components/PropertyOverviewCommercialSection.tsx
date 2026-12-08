@@ -13,6 +13,8 @@ interface PropertyOverviewCommercialSectionProps {
   setOnboardingDate: (v: string) => void;
   billingStatus: 'BILLING_DONE' | 'BILLING_PENDING';
   setBillingStatus: (v: 'BILLING_DONE' | 'BILLING_PENDING') => void;
+  billedDate: string;
+  setBilledDate: (v: string) => void;
   handleQuickUpdateBillingStatus: (propId: string, newBillingStatus: 'BILLING_DONE' | 'BILLING_PENDING') => void;
   partnerId: string;
   setPartnerId: (v: string) => void;
@@ -44,6 +46,8 @@ export function PropertyOverviewCommercialSection({
   setOnboardingDate,
   billingStatus,
   setBillingStatus,
+  billedDate,
+  setBilledDate,
   handleQuickUpdateBillingStatus,
   partnerId,
   setPartnerId,
@@ -123,6 +127,11 @@ export function PropertyOverviewCommercialSection({
                 const val = e.target.value as 'BILLING_DONE' | 'BILLING_PENDING';
                 if (isEditing) {
                   setBillingStatus(val);
+                  if (val === 'BILLING_DONE' && !billedDate) {
+                    setBilledDate(new Date().toISOString().slice(0, 10));
+                  } else if (val === 'BILLING_PENDING') {
+                    setBilledDate('');
+                  }
                 } else {
                   handleQuickUpdateBillingStatus(selectedPropForDrawer.id, val);
                 }
@@ -136,9 +145,23 @@ export function PropertyOverviewCommercialSection({
               <option value="BILLING_DONE">Billing Done</option>
               <option value="BILLING_PENDING">Billing Pending</option>
             </select>
-            <span className="text-[10px] text-slate-400 block mt-0.5">
-              {formatBilledDate(propertyDrawerData?.property?.billed_date || selectedPropForDrawer.onboarding_date) || 'Pending'}
-            </span>
+            {isEditing && billingStatus === 'BILLING_DONE' ? (
+              <div className="mt-1.5">
+                <label className="text-[10px] font-semibold text-slate-500 block mb-0.5">Billed Date</label>
+                <input
+                  type="date"
+                  value={billedDate}
+                  onChange={(e) => setBilledDate(e.target.value)}
+                  className="w-full px-2 py-1 bg-slate-50 dark:bg-[#111217] border border-slate-200 dark:border-[#222430] rounded text-slate-900 dark:text-white font-mono text-xs cursor-pointer"
+                />
+              </div>
+            ) : (
+              <span className="text-[10px] text-slate-400 block mt-0.5">
+                {(propertyDrawerData?.property?.billing_status || (selectedPropForDrawer as any).billing_status) === 'BILLING_DONE'
+                  ? `Billed: ${formatBilledDate(propertyDrawerData?.property?.billed_date || (selectedPropForDrawer as any).billed_date || selectedPropForDrawer.onboarding_date) || 'Pending'}`
+                  : 'Pending'}
+              </span>
+            )}
           </div>
 
           <div className="p-3 bg-white dark:bg-[#181a24] border border-slate-200 dark:border-[#222430] rounded-xl">

@@ -16,7 +16,7 @@ interface PropertiesMetricCardsProps {
 
 export function PropertiesMetricCards({ metrics, fallbackTotal }: PropertiesMetricCardsProps) {
   return (
-    <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <motion.div variants={itemVariants} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
       {/* Card 1: Total Properties */}
       <motion.div
         whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
@@ -40,7 +40,7 @@ export function PropertiesMetricCards({ metrics, fallbackTotal }: PropertiesMetr
       </motion.div>
 
       {/* Card 2: In Onboarding */}
-      <motion.div
+      {/* <motion.div
         whileHover={{ y: -4, scale: 1.02, transition: { type: 'spring', stiffness: 400, damping: 17 } }}
         className="relative overflow-hidden p-5 rounded-2xl bg-gradient-to-r from-blue-900 to-blue-800 text-white shadow-lg border border-blue-700/40 flex flex-col justify-between cursor-pointer"
       >
@@ -59,7 +59,7 @@ export function PropertiesMetricCards({ metrics, fallbackTotal }: PropertiesMetr
           <span className="text-xs text-slate-200 ml-1.5 font-medium">Pipelines</span>
         </div>
         <p className="text-[11px] text-slate-200 mt-2">Cutover pipelines active</p>
-      </motion.div>
+      </motion.div> */}
 
       {/* Card 3: Assigned Voice Lines */}
       <motion.div

@@ -168,6 +168,14 @@ export async function PATCH(
       return NextResponse.json({ success: false, error: propErr.message }, { status: 400 });
     }
 
+    // Keep organization_properties.status in sync with properties.status
+    if (body.status !== undefined && body.status !== 'UNASSIGNED') {
+      await db
+        .from('organization_properties')
+        .update({ status: body.status })
+        .eq('property_id', id);
+    }
+
     // Reassign organization if specified (Rule 1: One property can only belong to one organization)
     if (body.organization_id !== undefined) {
       // Find existing organization_properties link

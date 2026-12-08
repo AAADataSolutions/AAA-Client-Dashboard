@@ -73,7 +73,7 @@ export function AccountTeamTab({
               <div>
                 <h3 className="text-sm font-bold text-slate-900 dark:text-white">Active Team Members</h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  Colleagues with authorized access to {orgName} telecom operations.
+                  Colleagues with authorized access to {orgName} operations.
                 </p>
               </div>
               <button

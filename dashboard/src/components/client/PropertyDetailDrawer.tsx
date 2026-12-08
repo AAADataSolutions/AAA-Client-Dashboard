@@ -204,9 +204,9 @@ export const PropertyDetailDrawer: React.FC<PropertyDetailDrawerProps> = ({
 
         {/* Drawer Footer */}
         <div className="p-4 border-t border-slate-200/80 dark:border-[#222430] bg-slate-50/50 dark:bg-[#111217]/50 flex items-center justify-between shrink-0">
-          <span className="text-[11px] text-slate-400 font-mono">
+          {/* <span className="text-[11px] text-slate-400 font-mono">
             Property ID: <span className="text-slate-700 dark:text-slate-300 font-semibold">{property.id.substring(0, 8)}...</span>
-          </span>
+          </span> */}
           <button
             type="button"
             onClick={onClose}
