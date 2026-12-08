@@ -14,6 +14,7 @@ import {
   PowerOff,
 } from 'lucide-react';
 import { CallForwardingItem, ForwardingTarget, SavedContact } from './types';
+import { SavedContactsDropdown } from '@/components/pbx/SavedContactsDropdown';
 
 interface ConfigureForwardingModalProps {
   selectedItem: CallForwardingItem | null;
@@ -135,29 +136,11 @@ export function ConfigureForwardingModal({
               Saved Forwarding Contacts (Click to Select / Deselect)
             </label>
             {selectedItem.saved_contacts && selectedItem.saved_contacts.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {selectedItem.saved_contacts.map((c) => {
-                  const isSelected = modalTargets.some(
-                    (t) => t.number.replace(/[^0-9]/g, '') === c.phone_number.replace(/[^0-9]/g, '')
-                  );
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => handleToggleSavedContactIntoTargets(c)}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-2 cursor-pointer transition ${
-                        isSelected
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : 'bg-slate-50 dark:bg-[#191b24] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#282b3a] hover:border-blue-400'
-                      }`}
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>{c.name}:</span>
-                      <span className="font-mono font-bold">{c.phone_number}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SavedContactsDropdown
+                contacts={selectedItem.saved_contacts}
+                selectedTargets={modalTargets}
+                onToggle={handleToggleSavedContactIntoTargets}
+              />
             ) : (
               <p className="text-slate-400 text-[11px]">
                 No saved contacts yet. Add a contact below or enter destination numbers directly.

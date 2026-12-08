@@ -10,6 +10,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { ClientDidItem, ForwardingTarget, SavedContact } from './types';
+import { SavedContactsDropdown } from '@/components/pbx/SavedContactsDropdown';
 
 interface CallForwardingModalProps {
   selectedItem: ClientDidItem | null;
@@ -71,29 +72,11 @@ export function CallForwardingModal({
               Saved Forwarding Contacts (Click to Select)
             </label>
             {savedContacts.length > 0 ? (
-              <div className="flex flex-wrap gap-2">
-                {savedContacts.map((c) => {
-                  const isSelected = modalTargets.some(
-                    (t) => t.number.replace(/[^0-9]/g, '') === c.phone_number.replace(/[^0-9]/g, '')
-                  );
-                  return (
-                    <button
-                      key={c.id}
-                      type="button"
-                      onClick={() => onToggleSavedContact(c)}
-                      className={`px-3 py-1.5 rounded-xl border text-xs font-medium flex items-center gap-2 cursor-pointer transition ${
-                        isSelected
-                          ? 'bg-blue-600 text-white border-blue-600'
-                          : 'bg-slate-50 dark:bg-[#191b24] text-slate-700 dark:text-slate-300 border-slate-200 dark:border-[#282b3a]'
-                      }`}
-                    >
-                      <UserCheck className="w-3.5 h-3.5" />
-                      <span>{c.name}:</span>
-                      <span className="font-mono font-bold">{c.phone_number}</span>
-                    </button>
-                  );
-                })}
-              </div>
+              <SavedContactsDropdown
+                contacts={savedContacts}
+                selectedTargets={modalTargets}
+                onToggle={onToggleSavedContact}
+              />
             ) : (
               <p className="text-slate-400 text-[11px]">No saved contacts yet. Save a contact below for 1-click access.</p>
             )}
