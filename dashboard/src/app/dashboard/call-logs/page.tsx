@@ -71,8 +71,22 @@ export default function ClientCallLogsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
 
+  const isRangeOver6Months = (fromStr: string, toStr: string) => {
+    if (!fromStr || !toStr) return false;
+    const fromD = new Date(`${fromStr}T00:00:00`);
+    const toD = new Date(`${toStr}T00:00:00`);
+    if (isNaN(fromD.getTime()) || isNaN(toD.getTime())) return false;
+    const maxD = new Date(fromD);
+    maxD.setMonth(maxD.getMonth() + 6);
+    return toD > maxD;
+  };
+
   const fetchCdrLogs = useCallback(async () => {
     if (!actionTab) return;
+    if (isRangeOver6Months(fromDate, toDate)) {
+      toast.error("You've selected more than 6 months. Please select a date range of 6 months or less.");
+      return;
+    }
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -357,7 +371,14 @@ export default function ClientCallLogsPage() {
           <input
             type="date"
             value={fromDate}
-            onChange={(e) => setFromDate(e.target.value)}
+            onChange={(e) => {
+              const nextFrom = e.target.value;
+              if (isRangeOver6Months(nextFrom, toDate)) {
+                toast.error("You've selected more than 6 months. Please select a date range of 6 months or less.");
+                return;
+              }
+              setFromDate(nextFrom);
+            }}
             className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#191b24] border border-slate-200 dark:border-[#262936] text-xs"
           />
         </div>
@@ -367,7 +388,14 @@ export default function ClientCallLogsPage() {
           <input
             type="date"
             value={toDate}
-            onChange={(e) => setToDate(e.target.value)}
+            onChange={(e) => {
+              const nextTo = e.target.value;
+              if (isRangeOver6Months(fromDate, nextTo)) {
+                toast.error("You've selected more than 6 months. Please select a date range of 6 months or less.");
+                return;
+              }
+              setToDate(nextTo);
+            }}
             className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#191b24] border border-slate-200 dark:border-[#262936] text-xs"
           />
         </div>

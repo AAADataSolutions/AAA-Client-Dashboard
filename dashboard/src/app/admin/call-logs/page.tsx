@@ -75,9 +75,29 @@ export default function AdminCdrLogsPage() {
   const [toDate, setToDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(false);
+  const [rangeToast, setRangeToast] = useState<string | null>(null);
+
+  const showRangeToast = useCallback((msg: string) => {
+    setRangeToast(msg);
+    setTimeout(() => setRangeToast(null), 4500);
+  }, []);
+
+  const isRangeOver6Months = (fromStr: string, toStr: string) => {
+    if (!fromStr || !toStr) return false;
+    const fromD = new Date(`${fromStr}T00:00:00`);
+    const toD = new Date(`${toStr}T00:00:00`);
+    if (isNaN(fromD.getTime()) || isNaN(toD.getTime())) return false;
+    const maxD = new Date(fromD);
+    maxD.setMonth(maxD.getMonth() + 6);
+    return toD > maxD;
+  };
 
   const fetchCdrLogs = useCallback(async () => {
     if (!actionTab) return;
+    if (isRangeOver6Months(fromDate, toDate)) {
+      showRangeToast("You've selected more than 6 months. Please select a date range of 6 months or less.");
+      return;
+    }
     try {
       setLoading(true);
       const params = new URLSearchParams({
@@ -102,7 +122,7 @@ export default function AdminCdrLogsPage() {
     } finally {
       setLoading(false);
     }
-  }, [actionTab, propertyFilter, didFilter, serverFilter, fromDate, toDate]);
+  }, [actionTab, propertyFilter, didFilter, serverFilter, fromDate, toDate, showRangeToast]);
 
   useEffect(() => {
     fetchCdrLogs();
@@ -162,6 +182,13 @@ export default function AdminCdrLogsPage() {
 
   return (
     <div className="space-y-6 pb-12">
+      {rangeToast && (
+        <div className="fixed bottom-5 right-5 z-50 px-4 py-3 rounded-xl shadow-lg border bg-amber-950 text-amber-100 border-amber-800 flex items-center gap-2.5 text-xs font-medium max-w-md">
+          <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0" />
+          <span>{rangeToast}</span>
+        </div>
+      )}
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
@@ -363,7 +390,14 @@ export default function AdminCdrLogsPage() {
               <input
                 type="date"
                 value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
+                onChange={(e) => {
+                  const nextFrom = e.target.value;
+                  if (isRangeOver6Months(nextFrom, toDate)) {
+                    showRangeToast("You've selected more than 6 months. Please select a date range of 6 months or less.");
+                    return;
+                  }
+                  setFromDate(nextFrom);
+                }}
                 className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#191b24] border border-slate-200 dark:border-[#262936] text-xs"
               />
             </div>
@@ -373,7 +407,14 @@ export default function AdminCdrLogsPage() {
               <input
                 type="date"
                 value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
+                onChange={(e) => {
+                  const nextTo = e.target.value;
+                  if (isRangeOver6Months(fromDate, nextTo)) {
+                    showRangeToast("You've selected more than 6 months. Please select a date range of 6 months or less.");
+                    return;
+                  }
+                  setToDate(nextTo);
+                }}
                 className="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-[#191b24] border border-slate-200 dark:border-[#262936] text-xs"
               />
             </div>
