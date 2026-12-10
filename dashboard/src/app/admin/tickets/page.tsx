@@ -4,6 +4,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { motion } from 'framer-motion';
 import { LifeBuoy, Plus, CheckCircle2, AlertCircle, X, RefreshCw } from 'lucide-react';
 import { useAppDispatch, useAppSelector } from '@/store/hooks';
+import { useTicketRealtime } from '@/hooks/useTicketRealtime';
 import {
   fetchTickets,
   setSearchQuery,
@@ -113,8 +114,8 @@ export default function AdminTicketsPage() {
   }, [loadData]);
 
   // Fetch single ticket details when drawer opens
-  const fetchSingleTicket = useCallback(async (id: string) => {
-    setDrawerLoading(true);
+  const fetchSingleTicket = useCallback(async (id: string, silent = false) => {
+    if (!silent) setDrawerLoading(true);
     try {
       const res = await fetch(`/api/admin/tickets/${id}`);
       const json = await res.json();
@@ -123,9 +124,9 @@ export default function AdminTicketsPage() {
       }
       setDrawerTicketData(json.data);
     } catch (err: any) {
-      showToast('Error', err.message || 'Error loading ticket details', 'error');
+      if (!silent) showToast('Error', err.message || 'Error loading ticket details', 'error');
     } finally {
-      setDrawerLoading(false);
+      if (!silent) setDrawerLoading(false);
     }
   }, [showToast]);
 
@@ -136,6 +137,12 @@ export default function AdminTicketsPage() {
       setDrawerTicketData(null);
     }
   }, [activeTicketId, fetchSingleTicket]);
+
+  useTicketRealtime(activeTicketId, () => {
+    if (activeTicketId) {
+      fetchSingleTicket(activeTicketId, true);
+    }
+  });
 
   // Search input handler
   const handleSearchChange = (val: string) => {

@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '@/lib/auth/auth-context';
 import { useToast } from './ClientToast';
+import { useTicketRealtime } from '@/hooks/useTicketRealtime';
 import { TicketConversationDrawerProps, TabType } from './ticket-drawer/types';
 import { getStatusBadge } from './ticket-drawer/helpers';
 import { TicketDetailsTab } from './ticket-drawer/TicketDetailsTab';
@@ -35,10 +36,12 @@ export const TicketConversationDrawer: React.FC<TicketConversationDrawerProps> =
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
 
-  const fetchTicketDetails = async () => {
+  const fetchTicketDetails = async (silent = false) => {
     if (!ticketId) return;
-    setLoading(true);
-    setError(null);
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
     try {
       const res = await fetch(`/api/client/tickets/${ticketId}`);
       const json = await res.json();
@@ -47,9 +50,9 @@ export const TicketConversationDrawer: React.FC<TicketConversationDrawerProps> =
       }
       setTicket(json.data);
     } catch (err: any) {
-      setError(err.message || 'Error fetching ticket');
+      if (!silent) setError(err.message || 'Error fetching ticket');
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   };
 
@@ -59,6 +62,10 @@ export const TicketConversationDrawer: React.FC<TicketConversationDrawerProps> =
       fetchTicketDetails();
     }
   }, [ticketId]);
+
+  useTicketRealtime(ticketId, () => {
+    fetchTicketDetails(true);
+  });
 
   useEffect(() => {
     if (activeTab === 'conversation') {
