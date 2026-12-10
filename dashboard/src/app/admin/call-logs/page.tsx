@@ -225,14 +225,14 @@ export default function AdminCdrLogsPage() {
             <FileSpreadsheet className="w-3.5 h-3.5" />
             <span>Excel</span>
           </button>
-          <button
+          {/* <button
             onClick={() => window.print()}
             disabled={filteredCalls.length === 0}
             className="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition disabled:opacity-50"
           >
             <Printer className="w-3.5 h-3.5" />
             <span>Print</span>
-          </button>
+          </button> */}
           <button
             onClick={fetchCdrLogs}
             disabled={!actionTab}
